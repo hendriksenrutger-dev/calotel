@@ -105,7 +105,7 @@ h1{font-size:38px;letter-spacing:-.02em;line-height:1}h2{font-size:20px}p{margin
 <script>
 'use strict';
 /* ============ INSTELLINGEN ============ */
-const VERSIE = '1.1';
+const VERSIE = '1.2';
 const SB_URL = 'https://kegpsbtlfnqxrwiaeovc.supabase.co';
 const SB_KEY = 'sb_publishable_4afcXICjvnZHcjxruVoMRA_PKFBp1hp';     // openbare sleutel, zelfde als Cucina en Boodschappen
 const SESSION_KEY = 'cucina_session';                                // gedeelde inlog met Cucina
@@ -376,6 +376,9 @@ const PER_STUK = [[/sjalot/, 30], [/bosui|lente-?ui/, 15], [/knoflook/, 3], [/\b
 // Gewicht na koken per gram droog product (eigen schatting)
 const OPNAME = [[/couscous|bulgur|quinoa/, 2.4], [/rijst(?!azijn|wijn|noedel)|orzo/, 2.5], [/pasta(?!saus)|spaghet|penne|macaroni|fusilli|farfalle|linguine|tagliatelle|pappardelle|rigatoni|noedel|\bmie\b|mienest/, 2.2], [/linzen|spliterwt/, 2.3]];
 const GEEN = /^(?:(?:snuf|snufje|mespunt|mespuntje|beetje|wat) )?(zout|zeezout|peper|(versgemalen )?zwarte peper|(zout|peper) en (zout|peper)|.*\bnaar smaak|laurier(blad|blaadjes?)?|nootmuskaat)$/;
+// Kruiden en specerijen: samen hooguit een paar kcal. Vanaf 30 g (zoals in pesto) tellen ze wel mee.
+const KRUID = /^(koriander|(blad|krul)?peterselie|basilicum|bieslook|dille|tijm|rozemarijn|oregano|majoraan|munt|salie|dragon|kervel|bonenkruid|komijn|kurkuma|kaneel|kaneelstokje|kardemom|kruidnagels?|steranijs|saffraan|piment|foelie|(gerookte? )?paprikapoeder|(kerrie|chili|knoflook|uien|gember|koriander|komijn|vijfkruiden)poeder|kerrie|chilivlokken|cayennepeper|(italiaanse|provencaalse|tuin) ?kruiden|garam masala|ras el hanout|(koriander|komijn|venkel|mosterd)zaad(jes)?|bakpoeder|baking soda|zuiveringszout|zout|zeezout|peper)$/;
+const isKruid = o => (o.gram == null || o.gram < 30) && norm(o.naam).split(/ en | of |\/|&|\+/).every(d => KRUID.test(d.trim().split(' ').filter(w => !/^(vers|verse|versgemalen|gedroogd|gedroogde|gemalen|fijngesneden|fijngehakte|gehakte|gesneden|grof|grove|zwarte|snufje|snuf|beetje|wat|handje|handjevol|handvol|bosje|takjes?|blaadjes?|theelepel|scherpe|milde|zoete|ter|garnering)$/.test(w)).join(' ')));
 const WATER = /^(\w+ )?water$|^(kippen|groente|runder|vis|vlees)?bouillon$/;
 function breuk(t) {
   const B = { '½': .5, '¼': .25, '¾': .75, '⅓': 1 / 3, '⅔': 2 / 3 };
@@ -397,7 +400,9 @@ function ontleed(tekst) {
   // "1 blik tomaten (400 g)" of "2 blikken kokosmelk à 400 ml"
   const maat = t.match(/(\d+(?:[.,]\d+)?)\s*(kg|gram|gr|g|ml|cl|dl|liter|l)\b/i);
   if (maat && o.gram == null) { o.gram = getal(maat[1]) * METRISCH[maat[2].toLowerCase()] * (/\(|à|a\s/.test(t) && ['blik', 'pak', 'pot', 'zak', 'fles', 'beker', 'kuipje'].includes(o.eenheid) ? o.aantal || 1 : 1); }
-  t = t.replace(/\([^)]*\)/g, ' ').replace(/\s+à\s.*$/, '').replace(/\d+(?:[.,]\d+)?\s*(kg|gram|gr|g|ml|cl|dl|liter|l)\b/gi, ' ').split(',')[0].replace(/^van\s+/i, '').replace(/\s+/g, ' ').trim();
+  t = t.replace(/\([^)]*\)/g, ' ').replace(/\s+à\s.*$/, '').replace(/\d+(?:[.,]\d+)?\s*(kg|gram|gr|g|ml|cl|dl|liter|l)\b/gi, ' ').replace(/^van\s+/i, '').replace(/\s+/g, ' ').trim();
+  // "kipfilet, in blokjes" -> kipfilet, maar "zachte, ongezouten boter" -> ongezouten boter
+  const delen = t.split(',').map(d => d.trim()).filter(Boolean); t = delen.find(d => norm(d).split(' ').some(w => !RUIS.has(w) && !BIJV.has(w))) || delen[0] || '';
   o.naam = t || orig; o.sleutel = norm(o.naam) + '|' + (o.gram != null ? 'g' : o.eenheid);
   return o;
 }
@@ -408,6 +413,7 @@ function standaardGram(o) {
 }
 const stam = w => w.replace(/eren$/, '').replace(/(tjes|jes|tje|je)$/, '').replace(/(en|'s|s)$/, '').replace(/(.)\1+/g, '$1');
 const RUIS = new Set('verse vers biologische grote groot kleine klein middelgrote fijngesneden gesneden gehakte geraspte rijpe magere gedroogde geschilde ongezouten gezouten extra vierge milde fijne grove halve hele in de het een van met voor of en om te bakken beetje wat blokjes plakjes reepjes uit'.split(' '));
+const BIJV = new Set('zachte koude warme lauwwarme gesmolten dikke dunne jonge witte rode gele groene zoete zoute ongeschilde gepelde geroosterde gekookte gare stevige'.split(' '));      // alleen om het juiste deel rond een komma te kiezen
 let nevoIdx = null;
 function kandidaten(naam, n = 15) {
   nevoIdx ||= nevo.map(r => { const a = norm(r.naam).split(/[^a-z0-9']+/).filter(Boolean); return { r, w: a.map(stam).filter(x => x.length > 1), s: norm(r.synoniem).split(/[^a-z0-9']+/).filter(Boolean).map(stam).filter(x => x.length > 1), alles: norm(r.naam) }; });
@@ -475,10 +481,11 @@ async function openRecept(r, bekijk) {
   S.recept = r; S.bord = {}; S.schatting = false; const l = ingredienten(r);
   if (!bekijk && klaar(l)) return naar('borden');
   S.ing = l; S.aiBezig = false; if (!nevo.length) return naar('koppel');
-  const open = l.filter(o => !o.soort);
-  open.forEach(o => { const n = norm(o.naam); if (GEEN.test(n) || (o.eenheid === 'snuf')) o.soort = 'geen'; else if (WATER.test(n)) o.soort = 'water'; else { const k = kandidaten(o.naam, 1)[0]; if (k && k.p > 1.5) { o.soort = 'nevo'; o.bron_id = String(k.r.code); } } });
-  S.aiBezig = open.length > 0 && !!localStorage.getItem(AI_KEY); naar('koppel');
-  if (S.aiBezig) { const ok = await aiKoppel(open); S.aiBezig = false; if (!ok) toast('AI niet bereikbaar. Controleer de voorstellen extra goed.'); if (scherm() === 'koppel' && S.recept === r) render(); }
+  const open = l.filter(o => !o.soort); let vraag = [];
+  open.forEach(o => { const n = norm(o.naam); if (GEEN.test(n) || o.eenheid === 'snuf' || isKruid(o)) o.soort = 'geen'; else if (WATER.test(n)) o.soort = 'water'; else { const k = kandidaten(o.naam, 1)[0]; if (k && k.p > 1.5) { o.soort = 'nevo'; o.bron_id = String(k.r.code); } } });
+  vraag = open.filter(o => o.soort !== 'geen' && o.soort !== 'water');                 // kruiden en water hoeven niet naar de AI
+  S.aiBezig = vraag.length > 0 && !!localStorage.getItem(AI_KEY); naar('koppel');
+  if (S.aiBezig) { const ok = await aiKoppel(vraag); S.aiBezig = false; if (!ok) toast('AI niet bereikbaar. Controleer de voorstellen extra goed.'); if (scherm() === 'koppel' && S.recept === r) render(); }
 }
 
 /* ============ NEVO INLADEN (csv, xlsx of zip van het RIVM) ============ */
@@ -497,7 +504,7 @@ async function rijenUit(buf) {
   const b = new Uint8Array(buf);
   if (b[0] === 0x50 && b[1] === 0x4b) {
     const z = await pakUit(buf), namen = Object.keys(z);
-    if (!z['xl/workbook.xml']) { const f = namen.filter(n => !/__MACOSX/.test(n) && /\.(csv|xlsx|txt)$/i.test(n)).sort((a, c) => (/nevo20\d\d_v/i.test(c) - /nevo20\d\d_v/i.test(a)) || (/\.csv$/i.test(c) - /\.csv$/i.test(a))); for (const n of f) { const r = await rijenUit(await z[n]()); if (kolommen(r)) return r; } throw new Error('Geen NEVO-tabel gevonden in dit zip-bestand'); }
+    if (!z['xl/workbook.xml']) { const f = namen.filter(n => !/__MACOSX|details|nutri|recept|recipe|referen/i.test(n) && /\.(csv|xlsx|txt)$/i.test(n)).sort((a, c) => /\.csv$/i.test(c) - /\.csv$/i.test(a)); for (const n of f) { const r = await rijenUit(await z[n]()); if (kolommen(r)) return r; } throw new Error('Geen NEVO-tabel gevonden in dit zip-bestand'); }
     const xml = async n => new DOMParser().parseFromString(new TextDecoder().decode(await z[n]()), 'application/xml'), tx = el => [...el.getElementsByTagNameNS('*', 't')].map(t => t.textContent).join('');
     const ss = z['xl/sharedStrings.xml'] ? [...(await xml('xl/sharedStrings.xml')).getElementsByTagNameNS('*', 'si')].map(tx) : [];
     for (const n of namen.filter(n => /^xl\/worksheets\/[^/]+\.xml$/.test(n)).sort()) {
@@ -591,7 +598,7 @@ const V = {
   },
   inst: () => `${kop('Instellingen')}<section style="display:flex;flex-direction:column;gap:10px"><h2>Wiens logboek?</h2><p class="klein">Dit apparaat toont en vult het logboek van de gekozen persoon, tot je hier wisselt.</p><div style="display:flex;gap:8px;flex-wrap:wrap">${personen().map(p => `<button class="pil ${S.persoon === p.id ? 'aan' : ''}" aria-pressed="${S.persoon === p.id}" data-a="ik" data-x="${p.id}">${esc(p.naam)}</button>`).join('')}</div></section>
     <section style="display:flex;flex-direction:column;gap:12px"><h2>Maximaal per dag</h2><p class="klein">Een wijziging geldt vanaf vandaag. Eerdere dagen houden hun oude maximum.</p>${personen().map(p => `<div class="regel"><label for="m${p.id}" style="font-weight:500">${esc(p.naam)}</label><span style="display:flex;align-items:center;gap:8px"><input class="veld" id="m${p.id}" data-max="${p.id}" inputmode="numeric" style="width:120px;font-weight:600" value="${maximum(p.id, vandaag()) || ''}" placeholder="2000"> kcal</span></div>`).join('')}<button class="hoofd" data-a="bewaarMax">Opslaan</button></section>
-    <section style="display:flex;flex-direction:column;gap:10px"><h2>NEVO-tabel</h2><p class="klein">${nevo.length ? toon(nevo.length) + ' producten ingeladen. Bron: ' + esc(nevo[0].versie || 'NEVO-online') + ', RIVM, Bilthoven.' : 'Nog niet ingeladen. Download de dataset bij het RIVM en kies hier het bestand (csv, Excel of zip).'}</p>${S.nevoBezig ? `<p class="let">${esc(S.nevoBezig)}</p>` : `<a class="link" style="display:flex;align-items:center" href="https://www.rivm.nl/nederlands-voedingsstoffenbestand/toegang-nevo-gegevens" target="_blank" rel="noopener">Naar de downloadpagina van het RIVM</a><button class="tweede" data-a="nevoKies">${nevo.length ? 'Nieuwe versie inladen' : 'NEVO-bestand kiezen'}</button><input type="file" id="nevo-bestand" accept=".csv,.txt,.xlsx,.zip" hidden>`}</section>
+    <section style="display:flex;flex-direction:column;gap:10px"><h2>NEVO-tabel</h2><p class="klein">${nevo.length ? toon(nevo.length) + ' producten ingeladen. Bron: ' + esc(nevo[0].versie || 'NEVO-online') + ', RIVM, Bilthoven.' : 'Nog niet ingeladen. Download de dataset bij het RIVM en kies hier de zip, of daaruit NEVO2025_v9.0.csv.'}</p>${S.nevoBezig ? `<p class="let">${esc(S.nevoBezig)}</p>` : `<a class="link" style="display:flex;align-items:center" href="https://www.rivm.nl/nederlands-voedingsstoffenbestand/gebruik-nevo-online/download-bestand" target="_blank" rel="noopener">Naar de downloadpagina van het RIVM</a><button class="tweede" data-a="nevoKies">${nevo.length ? 'Nieuwe versie inladen' : 'NEVO-bestand kiezen'}</button><input type="file" id="nevo-bestand" accept=".csv,.txt,.xlsx,.zip" hidden>`}</section>
     <p class="klein">Merkproducten komen uit Open Food Facts (openfoodfacts.org, ODbL). Controleer ze met het etiket.<br>Calotel versie ${VERSIE}</p>`
 };
 const geenTabellen = () => '<p class="let">De tabellen van Calotel staan nog niet in Supabase. Voer eerst calotel.sql uit en open de app daarna opnieuw.</p>';

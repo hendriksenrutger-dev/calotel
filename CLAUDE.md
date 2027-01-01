@@ -28,6 +28,8 @@ Eigen app om calorieën te tellen, voor twee personen in één huishouden. Commu
 - Recept: som van de ingrediënten met NEVO, gedeeld door het geschatte gewicht na koken, keer het gewicht op het bord.
 - Gewicht na koken: vochtverlies per recept instelbaar (`calotel_recepten.verlies`). Droge pasta en rijst tellen met hun gekookte gewicht, behalve als het vocht al in het recept staat (soep, risotto, lasagne, 200 g water of bouillon of meer).
 - Een ingrediënt koppel je één keer (`calotel_koppelingen`) en dat geldt voor alle recepten. AI kiest alleen uit aangeboden NEVO-codes en levert nooit calorieën. Zonder API-sleutel doet de app zelf een voorstel.
+- Kruiden en specerijen tellen automatisch niet mee (`KRUID`), behalve vanaf 30 g. Een eigen koppeling gaat altijd voor.
+- Komma in een ingrediënt: `ontleed` pakt het eerste deel met een echt productwoord, dus "zachte, ongezouten boter" wordt "ongezouten boter".
 - Standaardgewichten (`PER_STUK`, `PER_EENHEID`, `OPNAME`) zijn schattingen.
 - Wisselen van persoon staat alleen bij Instellingen, bewust niet op het dagscherm. De keuze blijft op het apparaat bewaard.
 - Maximum per dag: zelf ingevuld, geldt vanaf de dag van wijzigen. Sport telt niet mee.
@@ -40,8 +42,11 @@ Eigen app om calorieën te tellen, voor twee personen in één huishouden. Commu
 - Indeling en letters van Boodschappen, donkerblauw `#1A3A5C` van Cucina als hoofdkleur, oranje `#E8642A` als accent op het openingsscherm, bruin `#8A4B1E` voor gerechten uit Cucina, rood boven het maximum.
 - Bricolage Grotesque voor titels, Instrument Sans voor tekst, Playfair Display en Cormorant Garamond alleen op het openingsscherm.
 
-## Nog te controleren (versie 1.0)
-- Camera op de telefoons, zoeken op naam in Open Food Facts, en inladen van het echte NEVO-bestand. Alleen getest met nagebootste gegevens.
+## Getest door de eigenaar
+- Inloggen, opslaan, het echte NEVO-bestand (csv) en een recept uit Cucina werken.
+
+## Nog te controleren
+- Camera op de telefoons en zoeken op naam in Open Food Facts.
 
 ## Bewust niet in versie 1
 Weekoverzicht, sport, community, meldingen, allergenen.
