@@ -13,7 +13,7 @@ Eigen app om calorieën te tellen, voor twee personen in één huishouden. Commu
 - `index.html`: de hele app in één bestand, gewone JavaScript, geen bouwstap.
 - `sw.js`: netwerk eerst, met cache als reserve. Alleen caches met voorvoegsel `calotel-`. Hoeft niet mee te veranderen bij een nieuwe `index.html`.
 - Hosting: GitHub Pages vanaf `main`, adres `/calotel/`. Alle apps van de eigenaar delen dezelfde origin en dus localStorage.
-- `tests/test.py`: doorloopt de hele app met nagebootste gegevens. Draait in drie delen tegelijk. Draai dit na elke wijziging en breid het uit bij nieuwe functies.
+- `tests/test.py`: doorloopt de hele app met nagebootste gegevens. Draait in vier delen tegelijk. Draai dit na elke wijziging en breid het uit bij nieuwe functies.
 - `supabase/functions/calotel-zoek`: de eigenaar plaatst deze zelf in Supabase, met "Verify JWT" uit.
 - Verhoog `VERSIE` in `index.html` bij elke wijziging.
 
@@ -43,6 +43,7 @@ Eigen app om calorieën te tellen, voor twee personen in één huishouden. Commu
 - Percentages zijn het aandeel in de calorieën (4, 9 en 4 kcal per gram), samen precies 100.
 - Statistieken: week is 7 dagen, maand is 30 dagen. Vandaag en dagen zonder invoer tellen niet mee in het gemiddelde.
 - Zonder de SQL van 1.4 blijft de app werken en slaat hij de extra waarden over.
+- Inspreken (`Spraak`, microfoon naast elke maaltijd): de browser maakt er tekst van, de app zoekt zelf de producten, zonder AI. Wat duidelijk is, komt meteen in het logboek met "Ongedaan maken". Bij twijfel vraagt de app het (`spraakKies`), nooit gokken. Eigen en eerder gegeten producten gaan voor. Gewichten in `SPREEK_GRAM` zijn schattingen. Gerechten uit Cucina doen niet mee, want die weeg je per bord.
 
 ## Bronnen
 - NEVO (RIVM): waarden ongewijzigd gebruiken, met bron en versie in beeld. De eigenaar laadt het bestand in via Instellingen. Eén keer per versie is genoeg: andere apparaten halen de tabel zelf uit Supabase (`kijkNevo`). Vraag alleen om inladen als Supabase hem zelf niet heeft (`S.nevoMist`).
@@ -59,5 +60,8 @@ Eigen app om calorieën te tellen, voor twee personen in één huishouden. Commu
 - Versie 1.5: "Naam aanpassen" werkt met de echte Supabase, de namen blijven staan na verversen.
 - Versie 1.6: vooruit invullen werkt, en de NEVO-tabel komt op een tweede apparaat vanzelf binnen. Gecontroleerd op beide apparaten.
 
+## Nog te controleren
+- Versie 1.7: inspreken met echte spraak, in de browser van beide apparaten.
+
 ## Bewust niet gebouwd
-Sport, community, meldingen, allergenen.
+Voorraad bijhouden met Boodschappen (te ingewikkeld), sport, community, meldingen, allergenen.
