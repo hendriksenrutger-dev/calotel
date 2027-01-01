@@ -180,6 +180,17 @@ with sync_playwright() as p:
         ok(len(w)==3 and all(x['naam']=="Opa's <b>muesli</b> (AH)" and x['kcal']==200 for x in w),'naam in alle logboekregels, ook oude en van de ander, waarden gelijk');ok(json.dumps([x for x in DB['log'] if x['bron_id']!=pr['id']])==ander,'andere regels ongemoeid')
         nw=next(x for x in DB['producten'] if x['id']==pr['id']);ok({**nw,'naam':0}=={**oud,'naam':0} and g.evaluate('wachtrij.length')==0,'alleen de naam van het product veranderd')
         g.click('[aria-label="Lunch toevoegen"]');g.fill('#q','halfvolle');g.click('.rij:has-text("NEVO") .n');ok(g.locator('text=Naam aanpassen').count()==0,'NEVO-namen blijven staan');g.go_back();g.wait_for_timeout(200);g.go_back();g.wait_for_timeout(200)
+        # NEVO op een ander apparaat: melding verdwijnt vanzelf
+        oudeN="localStorage.setItem('ct_nevo',JSON.stringify(nevo.map(({vezel,suiker,natrium,chol,...r})=>r)))"
+        def opnieuw(js): g.evaluate(js);g.reload();g.wait_for_selector('[aria-label=Instellingen]',state='attached');g.evaluate("A.inst()")
+        offline[0]=True;opnieuw(oudeN);g.wait_for_timeout(700);t=g.inner_text('#app');ok('wordt bijgewerkt' in t and 'opnieuw in bij' not in t,'zonder internet niet vragen om opnieuw in te laden');offline[0]=False
+        g.fill('#m1','1950');g.evaluate('laad()');g.wait_for_timeout(1500);t=g.inner_text('#app');ok('wordt bijgewerkt' not in t and 'opnieuw in bij' not in t and g.input_value('#m1')=='1950','melding verdwijnt vanzelf, ingevuld maximum blijft staan')
+        opnieuw("localStorage.removeItem('ct_nevo')");g.wait_for_timeout(1500);ok('1.223 producten' in g.inner_text('#app'),'nieuw apparaat haalt tabel vanzelf op')
+        bew=[dict(x) for x in DB['nevo']]
+        for x in DB['nevo']: x['vezel']=None
+        opnieuw(oudeN);g.wait_for_timeout(1500);ok('opnieuw in bij' in g.inner_text('#app'),'wel vragen als de tabel in Supabase oud is')
+        DB['nevo'].clear();opnieuw("localStorage.removeItem('ct_nevo')");g.wait_for_timeout(1500);ok('Nog niet ingeladen' in g.inner_text('#app'),'wel vragen als de tabel er niet is')
+        g.set_input_files('#nevo-bestand',TMP+'/nevo.zip');g.wait_for_timeout(1500);ok('1.223 producten' in g.inner_text('#nevo-deel') and len(DB['nevo'])==1223,'inladen werkt nog');g.go_back();g.wait_for_timeout(300)
         # vooruit invullen (1.6)
         DB['log'].clear();DB['maxima'][:]=[{'persoon':1,'vanaf':dg(200),'kcal':2000}];DB['log'].append(rij(0,300));g.reload();g.wait_for_timeout(1500)
         def naardag(n):

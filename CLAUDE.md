@@ -45,7 +45,7 @@ Eigen app om calorieën te tellen, voor twee personen in één huishouden. Commu
 - Zonder de SQL van 1.4 blijft de app werken en slaat hij de extra waarden over.
 
 ## Bronnen
-- NEVO (RIVM): waarden ongewijzigd gebruiken, met bron en versie in beeld. De eigenaar laadt het bestand in via Instellingen.
+- NEVO (RIVM): waarden ongewijzigd gebruiken, met bron en versie in beeld. De eigenaar laadt het bestand in via Instellingen. Eén keer per versie is genoeg: andere apparaten halen de tabel zelf uit Supabase (`kijkNevo`). Vraag alleen om inladen als Supabase hem zelf niet heeft (`S.nevoMist`).
 - Open Food Facts: barcode via `/api/v2/product`, zoeken op naam alleen na een tik op de knop, niet tijdens het typen. Zoeken loopt via de Edge Function `calotel-zoek`, omdat de oude zoekdienst vaak 503 geeft en de nieuwe geen browser toelaat.
 - Namen uit Open Food Facts gaan door `netNaam`: hoofdletterwoorden klein, "Nutri-Score" eruit en alleen hele Engelse namen vertaald (`ENGELS`). Al bewaarde producten blijven zoals ze zijn. NEVO-namen kun je niet aanpassen.
 
