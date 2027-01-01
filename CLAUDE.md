@@ -37,6 +37,7 @@ Eigen app om calorieën te tellen, voor twee personen in één huishouden. Commu
 - Stuks: `STUKS` kent het gewicht van een ei, banaan, sneetje brood enzovoort (schattingen). Die producten toon en vul je standaard per stuk. Het logboek bewaart altijd grammen. `leesbaar` maakt NEVO-namen alleen voor de weergave leesbaar.
 - Keuzes bij de ingrediënten van een recept worden meteen bewaard (`keuzeVast`, `ct_concept`), zodat niemand opnieuw hoeft te beginnen.
 - De pijltjes naast de week bladeren alleen. De gekozen dag verandert pas als je op een dag tikt. Een andere dag dan vandaag krijgt een duidelijke melding.
+- Vooruit invullen kan tot 14 dagen (`DAGEN_VOORUIT`). Het telt vanzelf mee als die dag er is, zonder vinkje "gegeten". Toekomstige dagen staan niet in de statistieken.
 - Maximum per dag: zelf ingevuld, geldt vanaf de dag van wijzigen. Sport telt niet mee.
 - Extra waarden per 100 g (`EXTRA`): `vezel` en `suiker` in g, `natrium` en `chol` in mg. Leeg betekent onbekend, nooit 0, en dat staat in beeld. Zout is natrium x 2,5. Ontbreekt een waarde bij één ingrediënt, dan is die voor het hele gerecht onbekend.
 - Percentages zijn het aandeel in de calorieën (4, 9 en 4 kcal per gram), samen precies 100.

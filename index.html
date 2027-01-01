@@ -34,6 +34,7 @@ h1{font-size:38px;letter-spacing:-.02em;line-height:1}h2{font-size:20px}p{margin
 .aan{background:var(--accent)!important;border-color:var(--accent)!important;color:#fff!important}
 .week{display:grid;grid-template-columns:28px repeat(7,minmax(0,1fr)) 28px;gap:2px;align-items:center}
 .week button{min-height:52px;border-radius:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:13px;color:var(--zacht)}
+.week button{position:relative}.stip{position:absolute;bottom:3px;width:5px;height:5px;border-radius:50%;background:var(--accent)}.aan .stip{background:#fff}.let.plan{background:var(--accent-licht);color:var(--accent)}
 .week b{font-size:16px;font-weight:600}.week button:disabled{opacity:.35}
 .groot{font-family:var(--display);font-weight:700;font-size:48px;line-height:1;letter-spacing:-.02em;color:var(--accent)}
 .balk{height:10px;background:#E6E1D6;border-radius:999px;overflow:hidden}.balk>div{height:100%;background:var(--accent);border-radius:999px}
@@ -116,13 +117,13 @@ h2+.verd{padding-top:10px}.verd{display:flex;align-items:center;gap:10px;padding
 <script>
 'use strict';
 /* ============ INSTELLINGEN ============ */
-const VERSIE = '1.5';
+const VERSIE = '1.6';
 const SB_URL = 'https://kegpsbtlfnqxrwiaeovc.supabase.co';
 const SB_KEY = 'sb_publishable_4afcXICjvnZHcjxruVoMRA_PKFBp1hp';     // openbare sleutel, zelfde als Cucina en Boodschappen
 const SESSION_KEY = 'cucina_session';                                // gedeelde inlog met Cucina
 const AI_KEY = 'cucina_anthropic_key', AI_MODEL = 'claude-haiku-5-5';   // alleen om ingrediënten aan NEVO te koppelen
 const MAALTIJDEN = ['Ontbijt', 'Lunch', 'Diner', 'Snacks'];
-const DAGEN_TERUG = 60;
+const DAGEN_TERUG = 60, DAGEN_VOORUIT = 14;
 // tabel -> sleutelkolommen
 const T = { log: 'calotel_log', prod: 'calotel_producten', max: 'calotel_maxima', kop: 'calotel_koppelingen', rec: 'calotel_recepten', pers: 'calotel_personen', nevo: 'calotel_nevo' };
 const PK = { [T.log]: ['id'], [T.prod]: ['id'], [T.max]: ['persoon', 'vanaf'], [T.kop]: ['sleutel'], [T.rec]: ['recept_id'], [T.pers]: ['id'] };
@@ -147,6 +148,7 @@ const toon = n => Math.round(n).toLocaleString('nl-NL');
 const komma = n => String(rond(+n || 0, 1)).replace('.', ',');
 const dagStr = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
 const vandaag = () => dagStr(new Date());
+const verste = () => plusDagen(vandaag(), DAGEN_VOORUIT);               // zo ver vooruit kun je invullen
 const datum = s => { const [j, m, d] = s.split('-'); return new Date(+j, +m - 1, +d); };
 const plusDagen = (s, n) => { const d = datum(s); d.setDate(d.getDate() + n); return dagStr(d); };
 const hoofdletter = s => s ? s[0].toUpperCase() + s.slice(1) : s;
@@ -701,16 +703,16 @@ const V = {
     <form id="login" style="display:flex;flex-direction:column;gap:14px"><div><label class="label" for="l-e">E-mail</label><input class="veld" id="l-e" type="email" autocomplete="username" required></div><div><label class="label" for="l-w">Wachtwoord</label><input class="veld" id="l-w" type="password" autocomplete="current-password" required></div><button class="hoofd">Inloggen</button></form>`,
   wie: () => `<h1 style="margin-top:50px">Van wie is deze telefoon?</h1><p class="zacht">De app opent voortaan met dit logboek. Wisselen kan bij Instellingen.</p>${S.geenTabellen ? geenTabellen() : ''}${personen().map(p => `<button class="hoofd" data-a="ik" data-x="${p.id}">${esc(p.naam)}</button>`).join('')}`,
   dag() {
-    const p = S.persoon, l = logVan(S.dag, p), op = som(l, 'kcal'), mx = maximum(p, S.dag), over = mx ? Math.round(mx) - Math.round(op) : 0, nu = vandaag();
+    const p = S.persoon, l = logVan(S.dag, p), op = som(l, 'kcal'), mx = maximum(p, S.dag), over = mx ? Math.round(mx) - Math.round(op) : 0, nu = vandaag(), eindig = verste(), plan = S.dag > nu;
     const basis = S.week || S.dag, eind = plusDagen(basis, (7 - datum(basis).getDay()) % 7), dagen = [6, 5, 4, 3, 2, 1, 0].map(n => plusDagen(eind, -n));
-    return `<div class="regel"><span class="klein" style="font-weight:500">${S.dag === nu ? 'Vandaag, ' : ''}${dagNaam(S.dag, { weekday: 'long', day: 'numeric', month: 'long' })}</span><span style="display:flex;align-items:center;gap:2px"><span class="status" id="status" hidden></span><button class="icoon" data-a="stat" aria-label="Statistieken">${ic('stat', 2.4)}</button><button class="icoon" data-a="kalender" aria-label="Kies een datum" style="position:relative">${ic('kal', 2)}<input id="kal" type="date" max="${nu}" value="${S.dag}" tabindex="-1" aria-hidden="true" style="position:absolute;inset:0;opacity:0;pointer-events:none;width:100%"></button><button class="icoon" data-a="inst" aria-label="Instellingen">${ic('inst', 2)}</button></span></div>
+    return `<div class="regel"><span class="klein" style="font-weight:500">${S.dag === nu ? 'Vandaag, ' : S.dag === plusDagen(nu, 1) ? 'Morgen, ' : ''}${dagNaam(S.dag, { weekday: 'long', day: 'numeric', month: 'long' })}</span><span style="display:flex;align-items:center;gap:2px"><span class="status" id="status" hidden></span><button class="icoon" data-a="stat" aria-label="Statistieken">${ic('stat', 2.4)}</button><button class="icoon" data-a="kalender" aria-label="Kies een datum" style="position:relative">${ic('kal', 2)}<input id="kal" type="date" max="${eindig}" value="${S.dag}" tabindex="-1" aria-hidden="true" style="position:absolute;inset:0;opacity:0;pointer-events:none;width:100%"></button><button class="icoon" data-a="inst" aria-label="Instellingen">${ic('inst', 2)}</button></span></div>
     <h1>Calotel</h1>${S.geenTabellen ? geenTabellen() : ''}
-    ${S.dag !== nu ? `<div class="let regel" role="status"><span><b>Let op: dit is niet vandaag.</b><br>Je bekijkt en vult ${dagNaam(S.dag, { weekday: 'long', day: 'numeric', month: 'long' })}.</span><button class="snel" style="background:var(--accent);color:#fff" data-a="dag" data-x="${nu}">Naar vandaag</button></div>` : ''}
-    <div class="week"><button data-a="week" data-x="${plusDagen(eind, -7)}" aria-label="Week terug">${ic('terug')}</button>${dagen.map(d => `<button data-a="dag" data-x="${d}" class="${d === S.dag ? 'aan' : ''}" aria-pressed="${d === S.dag}" aria-label="${dagNaam(d, { weekday: 'long', day: 'numeric', month: 'long' })}" ${d > nu ? 'disabled' : ''}>${dagNaam(d, { weekday: 'short' })}<b>${datum(d).getDate()}</b></button>`).join('')}<button data-a="week" data-x="${plusDagen(eind, 7)}" aria-label="Week vooruit" ${eind >= nu ? 'disabled' : ''}>${ic('rechts')}</button></div>
-    <div class="${over < 0 ? 'over' : ''}" style="display:flex;flex-direction:column;gap:8px">${mx ? `<div><span class="groot">${toon(Math.abs(over))}</span> <span style="font-weight:500">${over < 0 ? 'kcal boven je maximum' : 'kcal over'}</span></div><div class="balk"><div style="width:${Math.min(100, op / mx * 100)}%"></div></div><div class="regel klein"><span>${toon(op)} kcal gegeten</span><span>maximaal ${toon(mx)}</span></div>` : `<div><span class="groot">${toon(op)}</span> <span style="font-weight:500">kcal gegeten</span></div><button class="link" data-a="inst">Stel een maximum per dag in</button>`}</div>
+    ${plan ? `<div class="let plan regel" role="status"><b>Je plant voor ${dagNaam(S.dag, { weekday: 'long', day: 'numeric', month: 'long' })}.</b><button class="snel" style="background:var(--accent);color:#fff" data-a="dag" data-x="${nu}">Naar vandaag</button></div>` : S.dag !== nu ? `<div class="let regel" role="status"><span><b>Let op: dit is niet vandaag.</b><br>Je bekijkt en vult ${dagNaam(S.dag, { weekday: 'long', day: 'numeric', month: 'long' })}.</span><button class="snel" style="background:var(--accent);color:#fff" data-a="dag" data-x="${nu}">Naar vandaag</button></div>` : ''}
+    <div class="week"><button data-a="week" data-x="${plusDagen(eind, -7)}" aria-label="Week terug">${ic('terug')}</button>${dagen.map(d => `<button data-a="dag" data-x="${d}" class="${d === S.dag ? 'aan' : ''}" aria-pressed="${d === S.dag}" aria-label="${dagNaam(d, { weekday: 'long', day: 'numeric', month: 'long' })}${d > nu && logVan(d, p).length ? ', al iets ingevuld' : ''}" ${d > eindig ? 'disabled' : ''}>${dagNaam(d, { weekday: 'short' })}<b>${datum(d).getDate()}</b>${d > nu && logVan(d, p).length ? '<i class="stip"></i>' : ''}</button>`).join('')}<button data-a="week" data-x="${plusDagen(eind, 7)}" aria-label="Week vooruit" ${eind >= eindig ? 'disabled' : ''}>${ic('rechts')}</button></div>
+    <div class="${over < 0 ? 'over' : ''}" style="display:flex;flex-direction:column;gap:8px">${mx ? `<div><span class="groot">${toon(Math.abs(over))}</span> <span style="font-weight:500">${over < 0 ? 'kcal boven je maximum' : 'kcal over'}</span></div><div class="balk"><div style="width:${Math.min(100, op / mx * 100)}%"></div></div><div class="regel klein"><span>${toon(op)} kcal ${plan ? 'gepland' : 'gegeten'}</span><span>maximaal ${toon(mx)}</span></div>` : `<div><span class="groot">${toon(op)}</span> <span style="font-weight:500">kcal ${plan ? 'gepland' : 'gegeten'}</span></div><button class="link" data-a="inst">Stel een maximum per dag in</button>`}</div>
     <div class="macro">${['eiwit', 'koolh', 'vet'].map((k, i) => `<div><b>${toon(som(l, k))} g</b>${['Eiwit', 'Koolhydraten', 'Vet'][i]}</div>`).join('')}</div>
     ${MAALTIJDEN.map((m, i) => { const it = l.filter(x => x.maaltijd === i), v = it.length ? null : vorige(i);
-      return `<section class="groep"><div class="mkop"><h2>${m}</h2><b>${toon(som(it, 'kcal'))}</b><button class="icoon vol" data-a="voegtoe" data-x="${i}" aria-label="${m} toevoegen">${ic('plus', 2.5)}</button></div>${it.map(x => `<button class="rij" data-a="bewerk" data-x="${esc(x.id)}"><span class="n">${esc(x.naam)}<span class="${x.bron === 'recept' ? 'recept' : ''}">${inStuks(x, x.gram) ? inStuks(x, x.gram) + ', ' : ''}${komma(x.gram)} g${x.bron === 'recept' ? ', uit Cucina, geschat' : ''}</span></span><span class="k">${toon(deel(x, 'kcal'))}</span></button>`).join('')}${v ? `<button class="rij link" data-a="kopieer" data-x="${i}">Kopieer ${m.toLowerCase()} van ${v === plusDagen(S.dag, -1) ? (S.dag === nu ? 'gisteren' : 'de dag ervoor') : dagNaam(v, { weekday: 'long', day: 'numeric', month: 'short' })}</button>` : ''}</section>`; }).join('')}
+      return `<section class="groep"><div class="mkop"><h2>${m}</h2><b>${toon(som(it, 'kcal'))}</b><button class="icoon vol" data-a="voegtoe" data-x="${i}" aria-label="${m} toevoegen">${ic('plus', 2.5)}</button></div>${it.map(x => `<button class="rij" data-a="bewerk" data-x="${esc(x.id)}"><span class="n">${esc(x.naam)}<span class="${x.bron === 'recept' ? 'recept' : ''}">${inStuks(x, x.gram) ? inStuks(x, x.gram) + ', ' : ''}${komma(x.gram)} g${x.bron === 'recept' ? ', uit Cucina, geschat' : ''}</span></span><span class="k">${toon(deel(x, 'kcal'))}</span></button>`).join('')}${v ? `<button class="rij link" data-a="kopieer" data-x="${i}">Kopieer ${m.toLowerCase()} van ${v === nu ? 'vandaag' : v === plusDagen(S.dag, -1) ? (S.dag === nu ? 'gisteren' : 'de dag ervoor') : dagNaam(v, { weekday: 'long', day: 'numeric', month: 'short' })}</button>` : ''}</section>`; }).join('')}
     ${l.length ? (t => `<section class="groep" id="voeding"><h2 style="padding:16px 16px 4px">Voeding deze dag</h2>${voeding(t)}${voet(extraTip(), mistTekst(t))}</section>`)(telOp(l)) : ''}`;
   },
   voegtoe() {
@@ -874,7 +876,7 @@ document.addEventListener('input', e => {
   else if (t.dataset.ing) { S.ing[+t.dataset.ing].g = getal(t.value); bewaarConcept(); }
 });
 document.addEventListener('focusin', e => { if (e.target.id === 'g' || e.target.dataset.bord) e.target.select(); });
-document.addEventListener('change', e => { if (e.target.dataset.ing) keuzeVast(S.ing[+e.target.dataset.ing]); if (e.target.id === 'kal' && e.target.value && e.target.value <= vandaag()) A.dag(e.target.value); if (e.target.id === 'nevo-bestand' && e.target.files[0]) nevoInladen(e.target.files[0]); });
+document.addEventListener('change', e => { if (e.target.dataset.ing) keuzeVast(S.ing[+e.target.dataset.ing]); if (e.target.id === 'kal' && e.target.value && e.target.value <= verste()) A.dag(e.target.value); if (e.target.id === 'nevo-bestand' && e.target.files[0]) nevoInladen(e.target.files[0]); });
 document.addEventListener('submit', async e => {
   e.preventDefault();
   if (e.target.id === 'scan-form') return opCode($('#scan-code').value);

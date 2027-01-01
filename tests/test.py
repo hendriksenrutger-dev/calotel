@@ -2,7 +2,7 @@
 Geen echte gegevens of verbindingen. Nodig: python3, playwright, openpyxl en Chrome of Chromium.
 Draaien: python3 tests/test.py   (elke regel hoort met OK te beginnen; schermafdrukken in /tmp/s_*.png)"""
 import os,shutil,subprocess,sys,tempfile
-# Zonder argument: deel 1 (basis), 2 (voeding en statistieken) en 3 (productnamen) tegelijk, elk met een eigen poort en map
+# Zonder argument: deel 1 (basis), 2 (voeding en statistieken) en 3 (productnamen en vooruit invullen) tegelijk, elk met een eigen poort en map
 if len(sys.argv)<2:
     d=[subprocess.Popen([sys.executable,'-u',__file__,n],stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True) for n in '123']
     uit=[x.communicate()[0] for x in d];print('\n'.join(uit));fout=any(x.returncode for x in d) or 'FOUT' in ''.join(uit);print('NIET GOED' if fout else 'ALLES GOED');sys.exit(fout)
@@ -180,4 +180,20 @@ with sync_playwright() as p:
         ok(len(w)==3 and all(x['naam']=="Opa's <b>muesli</b> (AH)" and x['kcal']==200 for x in w),'naam in alle logboekregels, ook oude en van de ander, waarden gelijk');ok(json.dumps([x for x in DB['log'] if x['bron_id']!=pr['id']])==ander,'andere regels ongemoeid')
         nw=next(x for x in DB['producten'] if x['id']==pr['id']);ok({**nw,'naam':0}=={**oud,'naam':0} and g.evaluate('wachtrij.length')==0,'alleen de naam van het product veranderd')
         g.click('[aria-label="Lunch toevoegen"]');g.fill('#q','halfvolle');g.click('.rij:has-text("NEVO") .n');ok(g.locator('text=Naam aanpassen').count()==0,'NEVO-namen blijven staan');g.go_back();g.wait_for_timeout(200);g.go_back();g.wait_for_timeout(200)
+        # vooruit invullen (1.6)
+        DB['log'].clear();DB['maxima'][:]=[{'persoon':1,'vanaf':dg(200),'kcal':2000}];DB['log'].append(rij(0,300));g.reload();g.wait_for_timeout(1500)
+        def naardag(n):
+            k=f'.week [data-a=dag][data-x="{dg(-n)}"]'
+            while not g.locator(k).count(): g.click('[aria-label="Week vooruit"]')
+            return g.locator(k)
+        ok(naardag(1).locator('.stip').count()==0,'geen stipje op lege dag');naardag(1).click();t=g.inner_text('#app');ok('Morgen, ' in t and 'Je plant voor' in t and '0 kcal gepland' in t and 'gegeten' not in t and 'niet vandaag' not in t,'morgen openen met duidelijke melding')
+        ok('Kopieer lunch van vandaag' in t,'kopiëren van vandaag');g.click('[data-a=kopieer]');g.wait_for_timeout(300);g.click('[aria-label="Ontbijt toevoegen"]');g.fill('#q','halfvolle');g.click('.rij:has-text("NEVO") .n');g.fill('#g','180');g.click('[data-a=bewaarItem]');g.wait_for_timeout(400)
+        m=[x for x in DB['log'] if x['datum']==dg(-1)];ok(len(m)==2 and '683 kcal gepland' in g.inner_text('#app'),'morgen ingevuld en opgeslagen');g.evaluate("document.querySelector('#toast').hidden=true");g.screenshot(path='/tmp/s_plan.png',full_page=True)
+        g.click('text=Naar vandaag');t=g.inner_text('#app');ok('600 kcal gegeten' in t and 'Je plant' not in t,'vandaag telt planning niet mee');ok(naardag(1).locator('.stip').count()==1,'stipje op geplande dag');g.screenshot(path='/tmp/s_stip.png')
+        ok(naardag(14).is_enabled(),'14 dagen vooruit kan')
+        g.evaluate("S.week=plusDagen(vandaag(),15);render()");ok(g.locator(f'.week [data-x="{dg(-15)}"][data-a=dag]').is_disabled() and g.locator('[aria-label="Week vooruit"]').is_disabled(),'15 dagen vooruit kan niet')
+        g.evaluate("k=>{const e=$('#kal');e.value=k;e.dispatchEvent(new Event('change',{bubbles:true}))}",dg(-15));ok(g.evaluate('S.dag')==dg(0),'kalender niet verder dan 14 dagen');g.evaluate("k=>{const e=$('#kal');e.value=k;e.dispatchEvent(new Event('change',{bubbles:true}))}",dg(-3));ok(g.evaluate('S.dag')==dg(-3),'vooruit via de kalender')
+        g.click('[aria-label=Statistieken]');ok(g.locator('.staaf').count()==1 and g.locator('[aria-label=Later]').is_disabled(),'planning niet in statistieken');g.go_back();g.wait_for_timeout(200)
+        g.reload();g.wait_for_timeout(1500);naardag(1).click();ok('683 kcal gepland' in g.inner_text('#app'),'planning blijft na herladen')
+        g.set_viewport_size({'width':340,'height':700});ok(g.evaluate("document.documentElement.scrollWidth<=innerWidth"),'planning past op smal scherm')
     ok(not errs,'geen paginafouten '+str(errs));b.close()
