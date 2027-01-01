@@ -86,6 +86,11 @@ h2+.verd{padding-top:10px}.verd{display:flex;align-items:center;gap:10px;padding
 #scan .boven button,#scan .onder button{background:rgba(255,255,255,.2)}
 #scan .onder{position:absolute;z-index:1;left:22px;right:22px;bottom:calc(28px + env(safe-area-inset-bottom,0px));display:flex;gap:8px}
 #scan .onder input{flex:1;min-width:0;height:52px;border:0;border-radius:16px;padding:0 16px;color:var(--inkt);background:#fff}#scan .onder button{height:52px;padding:0 18px;border-radius:16px;font-weight:600;background:#fff;color:var(--accent)}
+#spraak{position:fixed;inset:0;z-index:40;background:rgba(28,27,25,.45);display:flex;align-items:flex-end;justify-content:center}
+#spraak .vel{width:100%;max-width:560px;background:var(--grond);border-radius:24px 24px 0 0;padding:24px 22px calc(28px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:14px;text-align:center}
+#spraak .mic{width:72px;height:72px;border-radius:50%;background:var(--accent);color:#fff;display:flex;align-items:center;justify-content:center;margin:0 auto;animation:puls 1.4s infinite}#spraak .tekst{font-size:19px;min-height:54px;overflow-wrap:anywhere}
+@keyframes puls{0%{box-shadow:0 0 0 0 rgba(26,58,92,.35)}100%{box-shadow:0 0 0 22px rgba(26,58,92,0)}}
+.icoon.licht{background:var(--accent-licht);color:var(--accent)}.mkop .icoon.licht{margin-right:-4px}
 #splash{position:fixed;inset:0;z-index:50;background:var(--grond);display:flex;flex-direction:column;align-items:center;justify-content:center;transition:opacity .3s}
 #splash.weg{opacity:0;pointer-events:none}
 #splash .streep{position:absolute;left:0;right:0;height:6px;background:repeating-linear-gradient(90deg,#1A3A5C 0,#1A3A5C 16px,#E8642A 16px,#E8642A 32px,#2E6DA4 32px,#2E6DA4 48px,#F5EFE4 48px,#F5EFE4 64px)}
@@ -95,7 +100,7 @@ h2+.verd{padding-top:10px}.verd{display:flex;align-items:center;gap:10px;padding
 #splash .tag{margin:22px 0 6px;font:italic 21px 'Cormorant Garamond',Georgia,serif;color:#2E6DA4}
 #splash .emoji{font-size:24px;letter-spacing:.14em}
 @media(max-width:375px){.verd{gap:8px}.verd svg{width:76px;height:76px}.leg{font-size:13px}.leg em{width:30px}}
-@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
 <body>
@@ -112,12 +117,13 @@ h2+.verd{padding-top:10px}.verd{display:flex;align-items:center;gap:10px;padding
   <div class="boven"><span id="scan-tip">Houd de barcode in het kader</span><button class="icoon" data-a="scanDicht" aria-label="Sluiten"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"><path d="M5 5l14 14M19 5L5 19"/></svg></button></div>
   <form class="onder" id="scan-form"><input id="scan-code" inputmode="numeric" placeholder="Of typ de barcode" aria-label="Barcode"><button>Zoek</button></form>
 </div>
+<div id="spraak" role="dialog" aria-label="Inspreken" hidden><div class="vel"><div class="mic"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></div><h2 id="spraak-kop"></h2><p class="tekst" id="spraak-tekst" aria-live="polite"></p><button class="hoofd" data-a="micKlaar">Klaar met praten</button><button class="link" style="text-align:center" data-a="micStop">Annuleren</button></div></div>
 <div id="toast" role="status" hidden></div>
 
 <script>
 'use strict';
 /* ============ INSTELLINGEN ============ */
-const VERSIE = '1.6';
+const VERSIE = '1.7';
 const SB_URL = 'https://kegpsbtlfnqxrwiaeovc.supabase.co';
 const SB_KEY = 'sb_publishable_4afcXICjvnZHcjxruVoMRA_PKFBp1hp';     // openbare sleutel, zelfde als Cucina en Boodschappen
 const SESSION_KEY = 'cucina_session';                                // gedeelde inlog met Cucina
@@ -156,10 +162,10 @@ const dagNaam = (s, o) => datum(s).toLocaleDateString('nl-NL', o);
 const lees = (k, v) => { try { return JSON.parse(localStorage.getItem(k)) ?? v; } catch { return v; } };
 const schrijf = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { console.warn('Opslag vol', e); } };
 let toastT;
-function toast(msg, knop, fn) {
+function toast(msg, knop, fn, duur = 5000) {
   const t = $('#toast'); t.textContent = msg; t.hidden = false; clearTimeout(toastT);
   if (fn) { const b = document.createElement('button'); b.textContent = knop; b.onclick = () => { t.hidden = true; fn(); }; t.append(b); }
-  toastT = setTimeout(() => t.hidden = true, fn ? 5000 : 2600);
+  toastT = setTimeout(() => t.hidden = true, fn ? duur : 2600);
 }
 
 /* ============ INLOG (gedeeld met Cucina en Boodschappen) ============ */
@@ -301,7 +307,7 @@ const scherm = () => S.login ? 'login' : S.persoon == null ? 'wie' : (stapel.at(
 function naar(s) { stapel.push(s); history.pushState({ d: stapel.length }, ''); render(); scrollTo(0, 0); }
 const terug = () => history.back();
 function huis() { const n = stapel.length; stapel = []; if (n) history.go(-n); render(); scrollTo(0, 0); }
-addEventListener('popstate', e => { scanStop(); stapel.length = Math.min(stapel.length, (e.state && e.state.d) || 0); if (!stapel.length) S.kies = null; render(); });
+addEventListener('popstate', e => { scanStop(); micStop(); stapel.length = Math.min(stapel.length, (e.state && e.state.d) || 0); if (!stapel.length) S.kies = null; render(); if (S.spraak && scherm() !== 'vraag') spraakKlaar(); });
 history.replaceState({ d: 0 }, '');
 
 /* ============ REKENEN ============ */
@@ -671,8 +677,125 @@ async function nevoInladen(bestand) {
   S.nevoBezig = null; render();
 }
 
+/* ============ INSPREKEN ============ */
+// De browser maakt van spraak tekst (Chrome: via Google). Alles daarna gebeurt hier. Zonder deze functie in de browser is er geen microfoonknop.
+const Spraak = window.SpeechRecognition || window.webkitSpeechRecognition;
+let mic = null;
+function micStart(m) {
+  micStop(); S.maaltijd = m; let tekst = '', fout = ''; const r = new Spraak(); mic = r;
+  Object.assign(r, { lang: 'nl-NL', interimResults: true, continuous: false, maxAlternatives: 1 });
+  r.onresult = e => { if (mic !== r) return; tekst = [...e.results].map(x => x[0].transcript.trim()).reduce((a, b) => norm(b).startsWith(norm(a)) ? b : a + ' ' + b, ''); $('#spraak-tekst').textContent = tekst; };      // Android herhaalt soms wat er al stond
+  r.onerror = e => { fout = e.error; };
+  r.onend = () => {
+    if (mic !== r) return; micStop();
+    if (tekst.trim()) return spraakVerwerk(tekst);
+    toast({ 'not-allowed': 'Geen toegang tot de microfoon. Geef toestemming in de browser.', 'service-not-allowed': 'Inspreken lukt niet in deze browser. Probeer Chrome.', 'language-not-supported': 'Deze browser verstaat geen Nederlands. Probeer Chrome.', 'audio-capture': 'Geen microfoon gevonden.', network: 'Voor inspreken is internet nodig.' }[fout] || 'Ik heb niets gehoord. Probeer het opnieuw.');
+  };
+  $('#spraak-kop').textContent = MAALTIJDEN[m] + opDag() + ': zeg wat je eet'; $('#spraak-tekst').textContent = 'Bijvoorbeeld: volkoren boterham met 15 gram smeerkaas'; $('#spraak').hidden = false;
+  try { r.start(); } catch { micStop(); toast('Inspreken lukt nu niet. Probeer het opnieuw.'); }
+}
+function micStop() { const r = mic; mic = null; $('#spraak').hidden = true; if (r) try { r.abort(); } catch {} }
+
+// Telwoorden tot 1000, voor als de browser ze uitschrijft
+const TELWOORD = (() => {
+  const e = ['', 'een', 'twee', 'drie', 'vier', 'vijf', 'zes', 'zeven', 'acht', 'negen', 'tien', 'elf', 'twaalf', 'dertien', 'veertien', 'vijftien', 'zestien', 'zeventien', 'achttien', 'negentien'], t = ['', '', 'twintig', 'dertig', 'veertig', 'vijftig', 'zestig', 'zeventig', 'tachtig', 'negentig'];
+  const w = n => n < 20 ? e[n] : n < 100 ? (n % 10 ? e[n % 10] + 'en' : '') + t[Math.floor(n / 10)] : (n < 200 ? '' : e[Math.floor(n / 100)]) + 'honderd' + w(n % 100), m = {};
+  for (let n = 2; n < 1000; n++) m[w(n)] = n; return m;                // 'een' niet: dat is meestal een lidwoord
+})();
+const SPREEK_EENHEID = { ...EENHEID, glas: 'glas', glazen: 'glas', glaasje: 'glas', glaasjes: 'glas', snee: 'snee', sneetje: 'snee', sneetjes: 'snee', sneeen: 'snee', sneden: 'snee', mok: 'mok', mokken: 'mok', schaal: 'schaal', schaaltje: 'schaal', schaaltjes: 'schaal', kom: 'schaal', kommetje: 'schaal', bak: 'schaal', bakje: 'schaal', bakjes: 'schaal', portie: 'portie', porties: 'portie' };
+const SPREEK_GRAM = { glas: 200, kop: 150, mok: 250, beker: 200, schaal: 200, snee: 35, plak: 20, el: 15, tl: 5, hand: 25, scheut: 10, teen: 3, kuipje: 150 };      // schattingen
+const VULWOORD = /^(ik|heb|had|neem|nam|at|eet|dronk|drink|doe|maar|zet|voeg|dan|nog|ook|erbij|eh+|uh+|ehm|uhm|de|het|van|verse|gegeten|gedronken|genomen|toe|graag|alsjeblieft|vandaag|vanochtend|vanmorgen|vanmiddag|vanavond|paar|beetje|wat)$/;
+// "volkoren boterham met 15 gram smeerkaas" -> [{ naam: 'volkoren brood', aantal: 1, eenheid: 'snee' }, { naam: 'smeerkaas', gram: 15 }]
+function spraakOntleed(tekst) {
+  let t = norm(tekst).replace(/\banderhal(f|ve)\b/g, '1,5').replace(/\b(voor|bij) (het |de |mijn )?(ontbijt|lunch|diner|avondeten|snacks?)\b/g, ' ').replace(/[a-z]+/g, w => TELWOORD[w] || w)
+    .replace(/\b([1-9]00) (\d\d?)\b(?![.,]\d)/g, (_, a, b) => +a + +b).replace(/\b(\d+) en (een )?hal(f|ve)\b/g, '$1,5').replace(/\b(een |1 )?hal(f|ve)\b/g, '0,5').replace(/\b(\d\d) ?plus\b/g, '$1+').replace(/(\d)(gram|gr|g|ml|cl|dl|kg|liter)\b/g, '$1 $2').replace(/\beentje\b/g, 'een').replace(/\been (paar|beetje)\b/g, ' ');
+  const isGetal = w => /^(\d+([.,]\d+)?[½¼¾]?|[½¼¾]|\d\/\d)$/.test(w), isMaat = w => Object.hasOwn(METRISCH, w) || Object.hasOwn(SPREEK_EENHEID, w);
+  const delen = []; let nu = { w: [], los: false };
+  const sluit = (los, woord) => { if (nu.w.length) delen.push(nu); nu = { w: [], los, woord }; };      // los: zonder 'en' of 'met' achter het vorige geplakt
+  for (let w of t.split(/\s+/)) {
+    const eind = /[,.;!?]$/.test(w); w = w.replace(/^[^a-z0-9½¼¾]+|[,.;:!?]+$/g, ''); if (!w) { if (eind) sluit(false); continue; }
+    if (/^(en|met|plus|daarbij|daarna)$/.test(w)) { sluit(false, w); continue; }
+    if (VULWOORD.test(w)) { if (eind) sluit(false); continue; }
+    if (isGetal(w) && nu.w.some(x => !isGetal(x) && !isMaat(x) && x !== 'een')) sluit(true);
+    nu.w.push(w); if (eind) sluit(false);
+  }
+  sluit(false);
+  const uit = [];
+  for (const d of delen) {
+    let w = d.w[0] === 'een' ? ['1', ...d.w.slice(1)] : d.w; w = w.filter((x, i) => x !== 'een' || !i); if (!isGetal(w[0]) && isMaat(w[0]) && w.length > 1) w = ['1', ...w];
+    const kaal = w.every(x => isGetal(x) || isMaat(x)) && isGetal(w[0]), o = { aantal: null, eenheid: '', gram: null, naam: '', woord: d.woord, los: d.los };
+    if (isGetal(w[0])) { o.aantal = breuk(w[0]); w = w.slice(1); if (Object.hasOwn(METRISCH, w[0] || '')) { o.gram = o.aantal * METRISCH[w[0]]; w = w.slice(1); } else if (Object.hasOwn(SPREEK_EENHEID, w[0] || '') && (kaal || w.length > 1)) { o.eenheid = SPREEK_EENHEID[w[0]]; w = w.slice(1); } }
+    if (kaal && uit.length) {                                          // "smeerkaas 15 gram": hoeveelheid hoort bij het product ervoor
+      let i = uit.length - 1, h = o; const neem = (x, y) => Object.assign(x, { aantal: y.aantal, eenheid: y.eenheid, gram: y.gram });
+      for (; i >= 0; i--) { const oud = { ...uit[i] }; neem(uit[i], h); if (oud.aantal == null || !oud.los) break; h = oud; } continue;
+    }
+    if (w.some(x => /^boterham(men|metje|metjes)?$/.test(x))) { w = w.map(x => /^boterham/.test(x) ? 'brood' : x); if (o.gram == null) { o.eenheid = 'snee'; o.aantal ??= 1; } }
+    o.naam = w.join(' '); if (o.naam) uit.push(o);
+  }
+  // "crackers met zaden" bij elkaar laten als jullie een product hebben dat zo heet
+  for (let i = 0; i < uit.length - 1; i++) { const a = uit[i], b = uit[i + 1]; if (b.woord && b.aantal == null && spraakZoek(a.naam + ' ' + b.naam).some(k => k.bekend && k.heel)) { a.naam += ' ' + b.woord + ' ' + b.naam; uit.splice(i + 1, 1); } }
+  return uit;
+}
+const spreekStam = w => w === 'eieren' || w === 'eitje' || w === 'eitjes' ? 'ei' : (w.length > 5 ? w.replace(/(tjes|jes|tje|je)$/, '') : w).replace(/^(.{3,})(en|'s|s)$/, '$1').replace(/(.)\1+/g, '$1').replace(/^(.{3,})e$/, '$1').replace(/v$/, 'f').replace(/z$/, 's');
+const spreekWoorden = t => norm(t).split(/[^a-z0-9+%']+/).filter(w => w && !/^(de|het|een|met|en|van|m|z)$/.test(w)).map(spreekStam);
+const BIJZAAK = new Set(['rauw', 'gekookt', 'gebakken', 'bereid', 'gem', 'gemiddeld'].map(spreekStam));
+// heel: alle woorden komen echt voor. gelijk: het product heet precies zo. bekend: eerder gegeten of in jullie eigen producten.
+function spraakZoek(naam) {
+  const q = spreekWoorden(naam), plak = norm(naam).replace(/[^a-z0-9]/g, ''); if (!q.length) return [];
+  const keer = new Map(); D.log.forEach(x => { const k = bronSleutel(x); keer.set(k, (keer.get(k) || 0) + (x.persoon === S.persoon ? 2 : 1)); });
+  const uit = [], test = (r, bron, namen) => {
+    const vormen = namen.filter(Boolean).map(spreekWoorden), w = new Set(vormen.flat()), aaneen = namen.some(n => n && norm(n).replace(/[^a-z0-9]/g, '').includes(plak)) && plak.length > 5;
+    const heel = aaneen || q.every(a => w.has(a)); if (!heel && !q.every(a => w.has(a) || a.length > 2 && [...w].some(b => b.includes(a)))) return;
+    const gelijk = vormen.some(v => { const k = new Set(v.filter(a => !BIJZAAK.has(a) || q.includes(a))); return k.size === new Set(q).size && q.every(a => k.has(a)); });
+    const n = keer.get(bron + ':' + (bron === 'nevo' ? r.code : r.id)) || 0;
+    uit.push({ r, bron, heel, gelijk, n, bekend: n > 0 || bron === 'product', p: (heel ? 40 : 0) + (gelijk ? 15 : 0) + Math.min(n, 30) + (bron === 'product' ? 10 : 0) - Math.min(w.size, 12) });
+  };
+  D.prod.forEach(p => test(p, 'product', [p.naam, p.naam + ' ' + (p.merk || '')])); nevo.forEach(n => test(n, 'nevo', [leesbaar(n.naam), n.naam, n.synoniem]));
+  return uit.sort((a, b) => b.p - a.p);
+}
+// Alleen kiezen als het duidelijk is. Anders null, en dan vraagt de app het.
+function spraakKies(l) {
+  const b = l.filter(k => k.bekend && k.heel).sort((x, y) => y.n - x.n); if (b.length === 1) return b[0];
+  if (b.length) { const g = b.filter(k => k.gelijk); return g.length === 1 ? g[0] : b[0].n >= 6 && b[0].n >= 3 * b[1].n ? b[0] : null; }
+  const g = l.filter(k => k.gelijk); return g.length === 1 ? g[0] : null;
+}
+function spraakGram(o, x) {
+  if (o.gram != null) return o.gram; const e = eenheid(x), eerder = D.log.some(l => l.persoon === S.persoon && bronSleutel(l) === bronSleutel(x)), n = o.aantal ?? 1;
+  if (o.eenheid && o.eenheid !== 'stuk' && o.eenheid !== 'portie') return e && e.enk === o.eenheid ? n * e.gram : SPREEK_GRAM[o.eenheid] ? n * SPREEK_GRAM[o.eenheid] : null;
+  if (o.aantal == null && eerder) return laatsteGram(x);
+  if (e) return n * e.gram;
+  return n === 1 && eerder ? laatsteGram(x) : +x.portie ? n * x.portie : null;
+}
+const spraakOpties = naam => {
+  const l = spraakZoek(naam).map(k => alsItem(k.r, k.bron)), w = spreekWoorden(naam);
+  if (l.length < 6) { D.prod.filter(p => spreekWoorden(p.naam).some(a => w.includes(a))).forEach(p => l.push(alsItem(p, 'product'))); if (w.length) kandidaten(naam, 6).forEach(k => l.push(alsItem(k.r, 'nevo'))); }
+  const gehad = new Set(); return l.filter(x => !gehad.has(bronSleutel(x)) && gehad.add(bronSleutel(x))).slice(0, 6);
+};
+function spraakVerwerk(tekst) {
+  const l = spraakOntleed(tekst); if (!l.length) return toast('Ik hoorde "' + tekst.trim() + '", maar geen product.');
+  S.spraak = { tekst: tekst.trim(), erbij: [], vragen: [] };
+  for (const o of l) {
+    const k = spraakKies(spraakZoek(o.naam)), x = k && alsItem(k.r, k.bron), g = x && spraakGram(o, x);
+    if (x && g > 0 && g <= 5000) S.spraak.erbij.push(regel(x, S.persoon, g)); else S.spraak.vragen.push({ ...o, q: o.naam, item: x });
+  }
+  if (S.spraak.erbij.length) zet(T.log, ...S.spraak.erbij);
+  if (S.spraak.vragen.length) naar('vraag'); else { render(); spraakKlaar(); }
+}
+function spraakKlaar() {
+  const l = S.spraak ? S.spraak.erbij : []; S.spraak = null; if (!l.length) return;
+  toast('Bij ' + MAALTIJDEN[l[0].maaltijd].toLowerCase() + opDag() + ': ' + opsom(l.map(x => x.naam + ' ' + hoeveel(x, x.gram))), 'Ongedaan maken', () => { l.forEach(x => wis(T.log, { id: x.id })); render(); }, 9000);
+}
+function spraakVolgende(x, g) {
+  const s = S.spraak; if (x) { const e = regel(x, S.persoon, g); s.erbij.push(e); zet(T.log, e); }
+  s.vragen.shift(); if (s.vragen.length) { render(); scrollTo(0, 0); } else terug();      // popstate sluit het af met een melding
+}
+function vraagOpties() {
+  const v = S.spraak.vragen[0]; v.opties = spraakOpties(v.q);
+  return v.opties.length ? `<div class="groep">${v.opties.map((x, i) => { const g = spraakGram(v, x); return `<button class="rij" data-a="vraagKies" data-x="${i}"><span class="n">${esc(x.naam)}<span>${g ? hoeveel(x, g) + ', ' + toon(deel(x, 'kcal', g)) + ' kcal' : toon(x.kcal) + ' kcal per 100 g'}, ${bronTekst(x)}</span></span></button>`; }).join('')}</div>` : '<p class="zacht">Niets gevonden. Pas het woord hierboven aan. Merkproducten en gerechten uit Cucina voeg je toe met de plus bij de maaltijd.</p>';
+}
+
 /* ============ SCHERMEN ============ */
-const IC = { plus: '<path d="M12 5v14M5 12h14"/>', terug: '<path d="M15 5l-7 7 7 7"/>', inst: '<path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="3"/><circle cx="8" cy="17" r="3"/>', kal: '<rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M8 3v4M16 3v4"/>', rechts: '<path d="M9 5l7 7-7 7"/>', stat: '<path d="M6 20v-7M12 20V5M18 20v-10"/>' };
+const IC = { plus: '<path d="M12 5v14M5 12h14"/>', terug: '<path d="M15 5l-7 7 7 7"/>', inst: '<path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="3"/><circle cx="8" cy="17" r="3"/>', kal: '<rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M8 3v4M16 3v4"/>', rechts: '<path d="M9 5l7 7-7 7"/>', mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>', stat: '<path d="M6 20v-7M12 20V5M18 20v-10"/>' };
 const ic = (n, b = 2.2) => `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${b}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[n]}</svg>`;
 const kop = t => `<div class="regel" style="justify-content:flex-start;gap:12px"><button class="icoon wit" data-a="terug" aria-label="Terug">${ic('terug')}</button><h1 style="font-size:24px;line-height:1.15;letter-spacing:0;overflow-wrap:anywhere">${esc(t)}</h1></div>`;
 const maaltijdKeuze = () => `<div><span class="label">Maaltijd</span><div class="tabs vier">${MAALTIJDEN.map((m, i) => `<button data-a="maaltijd" data-x="${i}" class="${S.maaltijd === i ? 'aan' : ''}" aria-pressed="${S.maaltijd === i}">${m}</button>`).join('')}</div></div>`;
@@ -696,6 +819,10 @@ function grafiek(p) {
     ${k ? `<div class="regel" style="margin-top:8px"><span>${hoofdletter(dagNaam(k.d, { weekday: 'long', day: 'numeric', month: 'long' }))}: <b style="font-weight:600">${k.leeg ? 'niets ingevuld' : toon(k.t.kcal) + ' kcal'}</b></span><button class="snel" data-a="statOpen" data-x="${k.d}">Open dag</button></div>` : '<p class="klein" style="margin-top:10px">Tik op een dag om die te bekijken.</p>'}`;
 }
 const V = {
+  vraag() {
+    const s = S.spraak, v = s.vragen[0], x = v.item, al = s.erbij.length ? `<p class="let plan">Al toegevoegd: ${esc(opsom(s.erbij.map(e => e.naam + ' ' + hoeveel(e, e.gram))))}.</p>` : '';
+    return `${kop(x ? 'Hoeveel?' : 'Welke bedoel je?')}<p class="zacht">Ik hoorde: "${esc(s.tekst)}"</p>${al}${x ? `<div><label class="label" for="vg">Hoeveel gram ${esc(x.naam)}?</label><input class="veld" id="vg" inputmode="decimal" placeholder="Bijvoorbeeld 100"></div><button class="hoofd" data-a="vraagGram">Toevoegen</button>` : `<input class="veld" id="vq" type="search" aria-label="Product" value="${esc(v.q)}" autocomplete="off"><div id="vraag-opties">${vraagOpties()}</div>`}<button class="link" style="text-align:center" data-a="vraagOver">Overslaan</button>`;
+  },
   stat() {
     const p = periode(), nu = vandaag(), van = p.dagen[0].d, mm = p.vol.filter(x => x.mx), goed = mm.filter(x => !x.over).length, o = { day: 'numeric', month: 'short' }, heeftNu = p.dagen.some(x => x.nu && !x.leeg);
     return `${kop('Statistieken')}<div class="tabs" style="grid-template-columns:repeat(2,minmax(0,1fr))">${[['week', 'Week'], ['maand', 'Maand']].map(([s, n]) => `<button data-a="statSoort" data-x="${s}" class="${S.statSoort === s ? 'aan' : ''}" aria-pressed="${S.statSoort === s}">${n}</button>`).join('')}</div>
@@ -718,7 +845,7 @@ const V = {
     <div class="${over < 0 ? 'over' : ''}" style="display:flex;flex-direction:column;gap:8px">${mx ? `<div><span class="groot">${toon(Math.abs(over))}</span> <span style="font-weight:500">${over < 0 ? 'kcal boven je maximum' : 'kcal over'}</span></div><div class="balk"><div style="width:${Math.min(100, op / mx * 100)}%"></div></div><div class="regel klein"><span>${toon(op)} kcal ${plan ? 'gepland' : 'gegeten'}</span><span>maximaal ${toon(mx)}</span></div>` : `<div><span class="groot">${toon(op)}</span> <span style="font-weight:500">kcal ${plan ? 'gepland' : 'gegeten'}</span></div><button class="link" data-a="inst">Stel een maximum per dag in</button>`}</div>
     <div class="macro">${['eiwit', 'koolh', 'vet'].map((k, i) => `<div><b>${toon(som(l, k))} g</b>${['Eiwit', 'Koolhydraten', 'Vet'][i]}</div>`).join('')}</div>
     ${MAALTIJDEN.map((m, i) => { const it = l.filter(x => x.maaltijd === i), v = it.length ? null : vorige(i);
-      return `<section class="groep"><div class="mkop"><h2>${m}</h2><b>${toon(som(it, 'kcal'))}</b><button class="icoon vol" data-a="voegtoe" data-x="${i}" aria-label="${m} toevoegen">${ic('plus', 2.5)}</button></div>${it.map(x => `<button class="rij" data-a="bewerk" data-x="${esc(x.id)}"><span class="n">${esc(x.naam)}<span class="${x.bron === 'recept' ? 'recept' : ''}">${inStuks(x, x.gram) ? inStuks(x, x.gram) + ', ' : ''}${komma(x.gram)} g${x.bron === 'recept' ? ', uit Cucina, geschat' : ''}</span></span><span class="k">${toon(deel(x, 'kcal'))}</span></button>`).join('')}${v ? `<button class="rij link" data-a="kopieer" data-x="${i}">Kopieer ${m.toLowerCase()} van ${v === nu ? 'vandaag' : v === plusDagen(S.dag, -1) ? (S.dag === nu ? 'gisteren' : 'de dag ervoor') : dagNaam(v, { weekday: 'long', day: 'numeric', month: 'short' })}</button>` : ''}</section>`; }).join('')}
+      return `<section class="groep"><div class="mkop"><h2>${m}</h2><b>${toon(som(it, 'kcal'))}</b>${Spraak ? `<button class="icoon licht" data-a="mic" data-x="${i}" aria-label="${m} inspreken">${ic('mic', 2)}</button>` : ''}<button class="icoon vol" data-a="voegtoe" data-x="${i}" aria-label="${m} toevoegen">${ic('plus', 2.5)}</button></div>${it.map(x => `<button class="rij" data-a="bewerk" data-x="${esc(x.id)}"><span class="n">${esc(x.naam)}<span class="${x.bron === 'recept' ? 'recept' : ''}">${inStuks(x, x.gram) ? inStuks(x, x.gram) + ', ' : ''}${komma(x.gram)} g${x.bron === 'recept' ? ', uit Cucina, geschat' : ''}</span></span><span class="k">${toon(deel(x, 'kcal'))}</span></button>`).join('')}${v ? `<button class="rij link" data-a="kopieer" data-x="${i}">Kopieer ${m.toLowerCase()} van ${v === nu ? 'vandaag' : v === plusDagen(S.dag, -1) ? (S.dag === nu ? 'gisteren' : 'de dag ervoor') : dagNaam(v, { weekday: 'long', day: 'numeric', month: 'short' })}</button>` : ''}</section>`; }).join('')}
     ${l.length ? (t => `<section class="groep" id="voeding"><h2 style="padding:16px 16px 4px">Voeding deze dag</h2>${voeding(t)}${voet(extraTip(), mistTekst(t))}</section>`)(telOp(l)) : ''}`;
   },
   voegtoe() {
@@ -788,6 +915,10 @@ function openItem(item, bewerk) { S.item = item; S.bewerk = bewerk || null; S.gr
 function openForm(f) { S.form = { ...f, zout: f.natrium == null ? null : String(rond(f.natrium / 400, 3)).replace('.', ','), bestaat: !!f.bestaat }; naar('form'); }
 function kiesVoorRecept(soort, id) { const o = S.kies; o.soort = soort; o.bron_id = id || null; if (soort !== 'geen' && !o.g) o.g = standaardGram(o); keuzeVast(o); S.kies = null; terug(); }
 const A = {
+  mic: x => micStart(+x), micStop, micKlaar() { if (mic) try { mic.stop(); } catch { micStop(); } },
+  vraagKies(i) { const v = S.spraak.vragen[0], x = v.opties[+i], g = spraakGram(v, x); if (g > 0 && g <= 5000) return spraakVolgende(x, g); v.item = x; render(); $('#vg').focus(); },
+  vraagGram() { const g = getal($('#vg').value); if (!(g > 0) || g > 5000) return toast('Vul een hoeveelheid in'); spraakVolgende(S.spraak.vragen[0].item, g); },
+  vraagOver: () => spraakVolgende(),
   stat() { Object.assign(S, { statSoort: S.statSoort || 'week', statEind: vandaag(), statDag: null }); naar('stat'); A.ouder(periode().dagen[0].d); },
   statSoort(x) { Object.assign(S, { statSoort: x, statDag: null }); render(); A.ouder(periode().dagen[0].d); },
   statBlader(x) { const e = plusDagen(S.statEind, +x * (S.statSoort === 'maand' ? 30 : 7)), nu = vandaag(); S.statEind = e > nu ? nu : e; S.statDag = null; render(); A.ouder(periode().dagen[0].d); },
@@ -878,7 +1009,8 @@ const tekenUitslag = () => { const u = $('#uitslag'); if (u) u.innerHTML = uitsl
 document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b && !b.disabled) A[b.dataset.a](b.dataset.x); });
 document.addEventListener('input', e => {
   const t = e.target;
-  if (t.id === 'q') { S.q = t.value; tekenUitslag(); } else if (t.id === 'rq') { S.rq = t.value; $('#recepten').innerHTML = receptLijst(); }
+  if (t.id === 'vq') { S.spraak.vragen[0].q = t.value; $('#vraag-opties').innerHTML = vraagOpties(); }
+  else if (t.id === 'q') { S.q = t.value; tekenUitslag(); } else if (t.id === 'rq') { S.rq = t.value; $('#recepten').innerHTML = receptLijst(); }
   else if (t.id === 'g') { const e = S.modus === 'stuk' && eenheid(S.item); S.gram = getal(t.value) * (e ? e.gram : 1); $('#uitkomst').innerHTML = uitkomst(); }
   else if (t.dataset.bord) { S.bord[t.dataset.bord] = t.value; $('#k' + t.dataset.bord).textContent = toon(perHonderd().kcal * getal(t.value) / 100); }
   else if (t.dataset.ing) { S.ing[+t.dataset.ing].g = getal(t.value); bewaarConcept(); }
@@ -894,7 +1026,7 @@ document.addEventListener('submit', async e => {
 /* ============ STARTEN ============ */
 let laatst = Date.now(), dagStart = vandaag(), wegSinds = 0;
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) { wegSinds = Date.now(); return scanStop(); }
+  if (document.hidden) { wegSinds = Date.now(); micStop(); return scanStop(); }
   // Langer dan tien minuten weg geweest: weer op vandaag beginnen, zodat je niet per ongeluk een oude dag invult
   if (wegSinds && Date.now() - wegSinds > 600000 && !stapel.length && S.dag !== vandaag()) { S.dag = vandaag(); S.week = null; render(); }
   if (vandaag() !== dagStart) { if (S.dag === dagStart && !stapel.length) S.dag = vandaag(); dagStart = vandaag(); hertekenRustig(); }      // na middernacht: nieuwe dag

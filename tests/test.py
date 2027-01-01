@@ -2,9 +2,9 @@
 Geen echte gegevens of verbindingen. Nodig: python3, playwright, openpyxl en Chrome of Chromium.
 Draaien: python3 tests/test.py   (elke regel hoort met OK te beginnen; schermafdrukken in /tmp/s_*.png)"""
 import os,shutil,subprocess,sys,tempfile
-# Zonder argument: deel 1 (basis), 2 (voeding en statistieken) en 3 (productnamen en vooruit invullen) tegelijk, elk met een eigen poort en map
+# Zonder argument: deel 1 (basis), 2 (voeding en statistieken) en 3 (productnamen en vooruit invullen) en 4 (inspreken) tegelijk, elk met een eigen poort en map
 if len(sys.argv)<2:
-    d=[subprocess.Popen([sys.executable,'-u',__file__,n],stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True) for n in '123']
+    d=[subprocess.Popen([sys.executable,'-u',__file__,n],stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True) for n in '1234']
     uit=[x.communicate()[0] for x in d];print('\n'.join(uit));fout=any(x.returncode for x in d) or 'FOUT' in ''.join(uit);print('NIET GOED' if fout else 'ALLES GOED');sys.exit(fout)
 DEEL=sys.argv[1];POORT=8122+int(DEEL);TMP=tempfile.mkdtemp()
 ROOT=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -165,7 +165,7 @@ with sync_playwright() as p:
         g.evaluate("localStorage.removeItem('ct_nevo')");g.reload();g.wait_for_timeout(2500);n=len(DB['log']);g.click('[aria-label="Snacks toevoegen"]');g.fill('#q','halfvolle');g.click('[data-a=snel] >> nth=0');g.wait_for_timeout(600)
         ok(len(DB['log'])==n+1 and 'vezel' not in DB['log'][-1] and g.evaluate('wachtrij.length')==0,'zonder SQL gaat er niets verloren');ok('calotel-1.4.sql' in g.inner_text('#voeding'),'melding dat de SQL nog moet')
         g.click('[aria-label=Instellingen]');g.set_input_files('#nevo-bestand',TMP+'/nevo.zip');g.wait_for_timeout(1500);ok('calotel-1.4.sql' in g.inner_text('#toast'),'NEVO inladen zonder SQL geeft duidelijke melding');g.go_back();g.wait_for_timeout(200)
-    else:
+    elif DEEL=='3':
         g.click('[aria-label=Instellingen]');g.set_input_files('#nevo-bestand',TMP+'/nevo.zip');g.wait_for_timeout(1500);ok(len(DB['nevo'])==1223 and DB['nevo'][0]['vezel']==2.5 and DB['nevo'][-1]['chol'] is None,'NEVO met extra waarden, leeg blijft onbekend');g.go_back();g.wait_for_timeout(300)
         DB['producten'].append({'id':'8710400000001','barcode':'8710400000001','naam':'Krokante Muesli','merk':'AH','kcal':415,'eiwit':9,'koolh':65,'vet':12,'vezel':8,'suiker':None,'natrium':None,'chol':None,'portie':None,'herkomst':'off'})
         # nette namen en naam aanpassen (1.5)
@@ -207,4 +207,30 @@ with sync_playwright() as p:
         g.click('[aria-label=Statistieken]');ok(g.locator('.staaf').count()==1 and g.locator('[aria-label=Later]').is_disabled(),'planning niet in statistieken');g.go_back();g.wait_for_timeout(200)
         g.reload();g.wait_for_timeout(1500);naardag(1).click();ok('683 kcal gepland' in g.inner_text('#app'),'planning blijft na herladen')
         g.set_viewport_size({'width':340,'height':700});ok(g.evaluate("document.documentElement.scrollWidth<=innerWidth"),'planning past op smal scherm')
+    else:
+        g.click('[aria-label=Instellingen]');g.set_input_files('#nevo-bestand',TMP+'/nevo.zip');g.wait_for_timeout(1500);ok(len(DB['nevo'])==1223 and DB['nevo'][0]['vezel']==2.5 and DB['nevo'][-1]['chol'] is None,'NEVO met extra waarden, leeg blijft onbekend');g.go_back();g.wait_for_timeout(300)
+        # inspreken (1.7): de spraakdienst van de browser is nagebootst
+        g.add_init_script("""window.ZEG=null;window.SpeechRecognition=class{start(){window.REC=this;setTimeout(()=>{const z=window.ZEG;if(z===null)return;if(z[0]==='!')this.onerror({error:z.slice(1)});else if(z){const h=z.split(' ').slice(0,2).join(' ');this.onresult({results:[[{transcript:h}]]});this.onresult({results:[[{transcript:h}],[{transcript:z}]]})}this.onend()},60)}stop(){this.onend()}abort(){this.onend()}}""")
+        P=lambda i,n,m,k: {'id':i,'barcode':None,'naam':n,'merk':m,'kcal':k,'eiwit':5,'koolh':5,'vet':5,**{z:None for z in X},'portie':None,'herkomst':'off'}
+        DB['producten'][:]=[P('s','Smeuïge smeerkaas naturel','AH',250),P('y','Halfvolle yoghurt','De Zaanse Hoeve',42),P('m','Krokante Muesli Naturel','AH',415),P('c','Volkoren crackers met zaden','AH',400),P('k','Halfvolle melk','Melkunie',48)]
+        DB['log'][:]=[rij(1,180,naam='Halfvolle yoghurt (De Zaanse Hoeve)',bron='product',bron_id='y')];DB['maxima'][:]=[{'persoon':1,'vanaf':dg(200),'kcal':2000}]
+        g.reload();g.wait_for_timeout(1500)
+        ont=lambda t:g.evaluate("t=>spraakOntleed(t).map(o=>[o.naam,o.gram,o.aantal,o.eenheid])",t)
+        gev=[('Volkoren boterham met 15 gram smeerkaas naturel',[['volkoren brood',None,1,'snee'],['smeerkaas naturel',15,15,'']]),('twee eieren en een snee brood',[['eieren',None,2,''],['brood',None,1,'snee']]),('180 gram yoghurt 40 gram muesli',[['yoghurt',180,180,''],['muesli',40,40,'']]),('smeerkaas 15 gram yoghurt 100 gram',[['smeerkaas',15,15,''],['yoghurt',100,100,'']]),('ik heb honderdtachtig gram yoghurt gegeten',[['yoghurt',180,180,'']]),('anderhalve boterham en twee en een half ei',[['brood',None,1.5,'snee'],['ei',None,2.5,'']]),('een half glas melk',[['melk',None,.5,'glas']]),('een glas melk, een banaan.',[['melk',None,1,'glas'],['banaan',None,1,'']]),('0,5 liter melk',[['melk',500,.5,'']]),('15g kaas',[['kaas',15,15,'']]),('crackers met zaden',[['crackers met zaden',None,None,'']]),('20 gram 48 plus kaas',None),('gegeten',[])]
+        mis=[(t,ont(t),v) for t,v in gev if v is not None and ont(t)!=v];ok(not mis,'zinnen ontleed '+str(mis))
+        def zeg(t,m='Ontbijt'): g.evaluate('t=>{window.ZEG=t}',t);g.click(f'[aria-label="{m} inspreken"]');g.wait_for_timeout(450)
+        vd=lambda:[(x['naam'],x['gram'],x['maaltijd']) for x in DB['log'] if x['datum']==dg(0)]
+        ok(g.locator('[data-a=mic]').count()==4,'microfoon bij elke maaltijd');g.evaluate('ZEG=null');g.click('[aria-label="Ontbijt inspreken"]');g.wait_for_timeout(200);g.screenshot(path='/tmp/s_mic.png');g.click('text=Annuleren');ok(g.locator('#spraak').is_hidden() and not vd(),'annuleren')
+        zeg('Volkoren boterham met 15 gram smeerkaas naturel');ok(vd()==[('Volkorenbrood',35,0),('Smeuïge smeerkaas naturel (AH)',15,0)],'boterham met smeerkaas meteen bij ontbijt '+str(vd()));ok('Bij ontbijt' in g.inner_text('#toast') and '1 snee' in g.inner_text('#toast'),'melding wat erbij staat');g.screenshot(path='/tmp/s_micna.png')
+        g.click('#toast button');g.wait_for_timeout(300);ok(not vd(),'alles ongedaan maken')
+        zeg('yoghurt en 40 gram muesli','Lunch');ok(vd()==[('Halfvolle yoghurt (De Zaanse Hoeve)',180,1),('Krokante Muesli Naturel (AH)',40,1)],'eigen producten en laatste hoeveelheid '+str(vd()));DB['log'][:]=DB['log'][:1];g.reload();g.wait_for_timeout(1300)
+        zeg('een glas melk en twee eieren','Diner');t=g.inner_text('#app');ok(vd()==[('Halfvolle melk (Melkunie)',200,2)] and 'Welke bedoel je?' in t and 'Al toegevoegd' in t and 'Ei gekookt' in t,'zekere erbij, over het ei een vraag');g.screenshot(path='/tmp/s_vraag.png')
+        g.click('.rij:has-text("Ei gekookt")');g.wait_for_timeout(400);ok(vd()[1:]==[('Ei gekookt',100,2)] and 'Bij diner' in g.inner_text('#toast') and g.locator('.week').count()==1,'keuze toegevoegd en terug naar de dag '+str(vd()))
+        zeg('blurp','Snacks');ok('Niets gevonden' in g.inner_text('#app'),'onbekend product: vraag');g.fill('#vq','tomaten');g.click('.rij:has-text("Tomaten")');g.wait_for_timeout(300);ok(vd()[-1][0].startswith('Tomaten'),'ander woord typen')
+        zeg('muesli','Snacks');ok('Hoeveel gram' in g.inner_text('#app'),'hoeveelheid vragen als die onbekend is');g.fill('#vg','30');g.click('[data-a=vraagGram]');g.wait_for_timeout(300);ok(vd()[-1]==('Krokante Muesli Naturel (AH)',30,3),'hoeveelheid ingevuld')
+        n=len(vd());zeg('blurp en blarp','Snacks');g.click('text=Overslaan');ok('blarp' in g.input_value('#vq'),'volgende vraag');g.go_back();g.wait_for_timeout(300);ok(len(vd())==n and g.evaluate('S.spraak')is None,'teruggaan voegt niets toe')
+        zeg('!not-allowed');ok('toestemming' in g.inner_text('#toast'),'geen toegang tot microfoon');zeg('!network');ok('internet' in g.inner_text('#toast'),'geen internet');zeg('');ok('niets gehoord' in g.inner_text('#toast'),'niets gehoord')
+        zeg('<img src=x onerror=alert(1)>');ok(g.locator('#app img').count()==0,'gehoorde tekst veilig getoond');g.go_back();g.wait_for_timeout(300)
+        g.set_viewport_size({'width':340,'height':700});ok(g.evaluate("document.documentElement.scrollWidth<=innerWidth"),'microfoon past op smal scherm')
+        g.add_init_script("delete window.SpeechRecognition;Object.defineProperty(window,'SpeechRecognition',{value:undefined});Object.defineProperty(window,'webkitSpeechRecognition',{value:undefined})");g.reload();g.wait_for_timeout(1000);ok(g.locator('[data-a=mic]').count()==0 and g.locator('[data-a=voegtoe]').count()==4,'zonder spraak in de browser geen knop')
     ok(not errs,'geen paginafouten '+str(errs));b.close()
