@@ -12,7 +12,7 @@ Eigen app om calorieën te tellen, voor twee personen in één huishouden. Commu
 ## Opbouw
 - `index.html`: de hele app in één bestand, gewone JavaScript, geen bouwstap.
 - `sw.js`: netwerk eerst, met cache als reserve. Alleen caches met voorvoegsel `calotel-`. Hoeft niet mee te veranderen bij een nieuwe `index.html`.
-- Hosting: GitHub Pages vanaf `main`, adres `/Calotel/`. Alle apps van de eigenaar delen dezelfde origin en dus localStorage.
+- Hosting: GitHub Pages vanaf `main`, adres `/calotel/`. Alle apps van de eigenaar delen dezelfde origin en dus localStorage.
 - Verhoog `VERSIE` in `index.html` bij elke wijziging.
 
 ## Inloggen en data

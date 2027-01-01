@@ -1,7 +1,7 @@
 {
   "name": "Calotel",
   "short_name": "Calotel",
-  "id": "/Calotel/app",
+  "id": "/calotel/app",
   "start_url": "./?bron=app",
   "scope": "./",
   "display": "standalone",
