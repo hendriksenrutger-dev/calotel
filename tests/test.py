@@ -2,9 +2,9 @@
 Geen echte gegevens of verbindingen. Nodig: python3, playwright, openpyxl en Chrome of Chromium.
 Draaien: python3 tests/test.py   (elke regel hoort met OK te beginnen; schermafdrukken in /tmp/s_*.png)"""
 import os,shutil,subprocess,sys,tempfile
-# Zonder argument: deel 1 (basis) en deel 2 (voeding en statistieken) tegelijk, elk met een eigen poort en map
+# Zonder argument: deel 1 (basis), 2 (voeding en statistieken) en 3 (productnamen) tegelijk, elk met een eigen poort en map
 if len(sys.argv)<2:
-    d=[subprocess.Popen([sys.executable,'-u',__file__,n],stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True) for n in '12']
+    d=[subprocess.Popen([sys.executable,'-u',__file__,n],stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True) for n in '123']
     uit=[x.communicate()[0] for x in d];print('\n'.join(uit));fout=any(x.returncode for x in d) or 'FOUT' in ''.join(uit);print('NIET GOED' if fout else 'ALLES GOED');sys.exit(fout)
 DEEL=sys.argv[1];POORT=8122+int(DEEL);TMP=tempfile.mkdtemp()
 ROOT=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -46,6 +46,11 @@ def route(r):
             for x in b:
                 L[:]=[y for y in L if any(y[c]!=x[c] for c in k)];L.append(x)
             return r.fulfill(status=201,headers=h,body='')
+        if q.method=='PATCH':
+            b=json.loads(q.post_data)
+            for x in L:
+                if all(str(x.get(k))==v[3:] for k,v in P.items()): x.update(b)
+            return r.fulfill(status=204,headers=h)
         if q.method=='DELETE':
             L[:]=[y for y in L if y['id']!=P['id'][3:]];return r.fulfill(status=204,headers=h)
     if 'openfoodfacts' in u.hostname:
@@ -74,6 +79,8 @@ with sync_playwright() as p:
     sh=lambda n:g.screenshot(path=f'/tmp/s_{n}.png')
     g.fill('#l-e','test@voorbeeld.nl');g.fill('#l-w','x');g.click('text=Inloggen');g.click('button:has-text("Anna")');g.wait_for_timeout(800)
     ok('Stel een maximum' in g.inner_text('#app'),'inloggen en persoon kiezen')
+    nu=datetime.date.today();dg=lambda n:(nu-datetime.timedelta(n)).isoformat()
+    def rij(n,gram=100,**k): return dict({'id':f'z{n}-{len(DB["log"])}','persoon':1,'datum':dg(n),'maaltijd':1,'naam':'Testmaaltijd','gram':gram,'kcal':200,'eiwit':10,'koolh':25,'vet':6.6667,'vezel':2,'suiker':5,'natrium':200,'chol':10,'bron':'eigen','bron_id':None,'aangemaakt':dg(n)+'T12:00:00Z'},**k)
     if DEEL=='1':
         g.click('[aria-label=Instellingen]');g.fill('#m1','2000');g.fill('#m2','1800');g.click('[data-a=bewaarMax]')
         for f in [TMP+'/nevo.xlsx',TMP+'/nevo.zip']:
@@ -123,12 +130,10 @@ with sync_playwright() as p:
         g.set_viewport_size({'width':340,'height':700});ok(g.evaluate("document.documentElement.scrollWidth<=innerWidth"),'past op smal scherm')
         print(g.evaluate("""['500 gr spaghetti','4 eieren','1 1/2 el olie','½ ui','2-3 teentjes knoflook','2 blikken tomatenblokjes à 400 g','1 blik mais (300 g)','snufje zout','1,5 l water','400 ml groentebouillon','2 grote courgettes','olijfolie','250 g spekjes'].map(t=>{const o=ontleed(t);return [o.naam,o.sleutel,standaardGram(o)].join(' / ')}).join('\\n')"""))
         print(g.evaluate('''['150 g zachte, ongezouten boter','400 g kipfilet, in blokjes','3 grote, rijpe tomaten','zoete aardappel, geschild','verse koriander','koriander en peterselie (ter garnering)','1 bosje basilicum','100 g basilicum','basilicum en mozzarella','2 tl gerookt paprikapoeder','1 tl komijn, gemalen','snufje zout','2 tl kerriepoeder','handje peterselie, fijngehakt','gedroogde oregano','kruidenboter','1 rode peper','2 takjes tijm','200 g spinazie','scheutje melk'].map(t=>{const o=ontleed(t);return t+' => '+o.naam+(isKruid(o)||GEEN.test(norm(o.naam))?'  [telt niet mee]':'')}).join('\\n')'''))
-    else:
+    elif DEEL=='2':
         g.click('[aria-label=Instellingen]');g.set_input_files('#nevo-bestand',TMP+'/nevo.zip');g.wait_for_timeout(1500);ok(len(DB['nevo'])==1223 and DB['nevo'][0]['vezel']==2.5 and DB['nevo'][-1]['chol'] is None,'NEVO met extra waarden, leeg blijft onbekend');g.go_back();g.wait_for_timeout(300)
         # voeding en statistieken (1.4)
         g.set_viewport_size({'width':390,'height':844})
-        nu=datetime.date.today();dg=lambda n:(nu-datetime.timedelta(n)).isoformat()
-        def rij(n,gram=100,**k): return dict({'id':f'z{n}-{len(DB["log"])}','persoon':1,'datum':dg(n),'maaltijd':1,'naam':'Testmaaltijd','gram':gram,'kcal':200,'eiwit':10,'koolh':25,'vet':6.6667,'vezel':2,'suiker':5,'natrium':200,'chol':10,'bron':'eigen','bron_id':None,'aangemaakt':dg(n)+'T12:00:00Z'},**k)
         DB['log'].clear();DB['maxima'][:]=[{'persoon':1,'vanaf':dg(200),'kcal':2000}]
         for n,gr in [(1,900),(2,1100),(3,1000),(0,300),(20,800),(90,500)]: DB['log'].append(rij(n,gr))
         DB['log'].append(rij(0,100,naam='Oude muesli',vezel=None,suiker=None,natrium=None,chol=None))
@@ -160,4 +165,19 @@ with sync_playwright() as p:
         g.evaluate("localStorage.removeItem('ct_nevo')");g.reload();g.wait_for_timeout(2500);n=len(DB['log']);g.click('[aria-label="Snacks toevoegen"]');g.fill('#q','halfvolle');g.click('[data-a=snel] >> nth=0');g.wait_for_timeout(600)
         ok(len(DB['log'])==n+1 and 'vezel' not in DB['log'][-1] and g.evaluate('wachtrij.length')==0,'zonder SQL gaat er niets verloren');ok('calotel-1.4.sql' in g.inner_text('#voeding'),'melding dat de SQL nog moet')
         g.click('[aria-label=Instellingen]');g.set_input_files('#nevo-bestand',TMP+'/nevo.zip');g.wait_for_timeout(1500);ok('calotel-1.4.sql' in g.inner_text('#toast'),'NEVO inladen zonder SQL geeft duidelijke melding');g.go_back();g.wait_for_timeout(200)
+    else:
+        g.click('[aria-label=Instellingen]');g.set_input_files('#nevo-bestand',TMP+'/nevo.zip');g.wait_for_timeout(1500);ok(len(DB['nevo'])==1223 and DB['nevo'][0]['vezel']==2.5 and DB['nevo'][-1]['chol'] is None,'NEVO met extra waarden, leeg blijft onbekend');g.go_back();g.wait_for_timeout(300)
+        DB['producten'].append({'id':'8710400000001','barcode':'8710400000001','naam':'Krokante Muesli','merk':'AH','kcal':415,'eiwit':9,'koolh':65,'vet':12,'vezel':8,'suiker':None,'natrium':None,'chol':None,'portie':None,'herkomst':'off'})
+        # nette namen en naam aanpassen (1.5)
+        namen=[('ch MEUIGE SMEERKAAS -NATUREL- Volromig NUTRI-SCORE','Ch meuige smeerkaas naturel Volromig'),('Milk','Melk'),('Semi-skimmed milk','Halfvolle melk'),('HALFVOLLE MELK','Halfvolle melk'),('AH KIP EN BROOD','AH kip en brood'),('Krokante Muesli Naturel','Krokante Muesli Naturel'),('Milk Shake Banaan','Milk Shake Banaan'),('Nutri-Score B Crackers','Crackers'),('Nutri-score Appelmoes','Appelmoes'),('NUTRI-SCORE','NUTRI-SCORE'),('Appel- en perensap','Appel- en perensap'),('iChoc puur','iChoc puur'),('KitKat','KitKat'),('M&M\'s','M&M\'s'),('7UP','7UP'),('VITAMINE B12 TABLETTEN','Vitamine B12 tabletten'),('','')]
+        mis=[(a,g.evaluate('a=>netNaam(a)',a),b) for a,b in namen];mis=[m for m in mis if m[1]!=m[2]];ok(not mis,'nette productnamen '+str(mis))
+        pr=DB['producten'][-1];oud=dict(pr)
+        for n,wie in [(0,1),(0,2),(150,1)]: DB['log'].append(rij(n,naam='Krokante Muesli (AH)',bron='product',bron_id=pr['id'],persoon=wie))
+        ander=json.dumps([x for x in DB['log'] if x['bron_id']!=pr['id']]);g.reload();g.wait_for_timeout(1500)
+        g.click('.rij:has-text("Krokante Muesli")');g.click('text=Naam aanpassen');g.fill('#n-naam',' ');g.click('[data-a=bewaarNaam]');ok('Vul een naam in' in g.inner_text('#toast'),'lege naam kan niet')
+        g.screenshot(path='/tmp/s_naam.png');g.fill('#n-naam',"Opa's <b>muesli</b>");offline[0]=True;g.click('[data-a=bewaarNaam]');g.wait_for_timeout(400);ok(g.inner_text('h1')=="Opa's <b>muesli</b> (AH)",'nieuwe naam meteen in beeld, veilig getoond');g.screenshot(path='/tmp/s_naamitem.png');g.go_back();g.wait_for_timeout(300);ok("Opa's" in g.inner_text('#app') and 'Krokante' not in g.inner_text('#app'),'naam aangepast zonder internet')
+        offline[0]=False;g.evaluate("dispatchEvent(new Event('online'))");g.wait_for_timeout(600);w=[x for x in DB['log'] if x['bron_id']==pr['id']]
+        ok(len(w)==3 and all(x['naam']=="Opa's <b>muesli</b> (AH)" and x['kcal']==200 for x in w),'naam in alle logboekregels, ook oude en van de ander, waarden gelijk');ok(json.dumps([x for x in DB['log'] if x['bron_id']!=pr['id']])==ander,'andere regels ongemoeid')
+        nw=next(x for x in DB['producten'] if x['id']==pr['id']);ok({**nw,'naam':0}=={**oud,'naam':0} and g.evaluate('wachtrij.length')==0,'alleen de naam van het product veranderd')
+        g.click('[aria-label="Lunch toevoegen"]');g.fill('#q','halfvolle');g.click('.rij:has-text("NEVO") .n');ok(g.locator('text=Naam aanpassen').count()==0,'NEVO-namen blijven staan');g.go_back();g.wait_for_timeout(200);g.go_back();g.wait_for_timeout(200)
     ok(not errs,'geen paginafouten '+str(errs));b.close()
