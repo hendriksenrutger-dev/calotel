@@ -13,6 +13,8 @@ Eigen app om calorieën te tellen, voor twee personen in één huishouden. Commu
 - `index.html`: de hele app in één bestand, gewone JavaScript, geen bouwstap.
 - `sw.js`: netwerk eerst, met cache als reserve. Alleen caches met voorvoegsel `calotel-`. Hoeft niet mee te veranderen bij een nieuwe `index.html`.
 - Hosting: GitHub Pages vanaf `main`, adres `/calotel/`. Alle apps van de eigenaar delen dezelfde origin en dus localStorage.
+- `tests/test.py`: doorloopt de hele app met nagebootste gegevens. Draai dit na elke wijziging en breid het uit bij nieuwe functies.
+- `supabase/functions/calotel-zoek`: de eigenaar plaatst deze zelf in Supabase, met "Verify JWT" uit.
 - Verhoog `VERSIE` in `index.html` bij elke wijziging.
 
 ## Inloggen en data
