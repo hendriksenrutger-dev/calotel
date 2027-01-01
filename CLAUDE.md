@@ -1,0 +1,46 @@
+# Calotel
+
+Eigen app om calorieën te tellen, voor twee personen in één huishouden. Communiceer in het Nederlands, kort en zonder ambtelijke taal.
+
+## Werkwijze
+- Eerst overleggen of een mockup laten zien. Pas bouwen als de eigenaar "ga bouwen" of "bouw maar" zegt.
+- Wijzigingen via een branch en een pull request.
+- De eigenaar werkt op een tablet, in de browser. Geen stappen met een lokale terminal of GitHub Desktop.
+- Meld zelf wat een schatting is en wat niet getest is.
+- **Deze repo is openbaar.** Geen namen, e-mailadressen, geheime sleutels, logboekgegevens of het NEVO-bestand committen. De namen staan alleen in de database.
+
+## Opbouw
+- `index.html`: de hele app in één bestand, gewone JavaScript, geen bouwstap.
+- `sw.js`: netwerk eerst, met cache als reserve. Alleen caches met voorvoegsel `calotel-`. Hoeft niet mee te veranderen bij een nieuwe `index.html`.
+- Hosting: GitHub Pages vanaf `main`, adres `/Calotel/`. Alle apps van de eigenaar delen dezelfde origin en dus localStorage.
+- Verhoog `VERSIE` in `index.html` bij elke wijziging.
+
+## Inloggen en data
+- Zelfde Supabase-project en login als Cucina (repo `recepten`) en Boodschappen. Gedeelde sessie in localStorage onder `cucina_session`, met `expires_at` in milliseconden. Verander die vorm niet: de andere apps lezen en verversen hem ook.
+- Tabellen: `calotel_personen`, `calotel_log`, `calotel_producten`, `calotel_maxima`, `calotel_koppelingen`, `calotel_recepten`, `calotel_nevo`. Toegang via RLS met `public.is_toegestaan()`.
+- De tabel `recipes` van Cucina wordt alleen gelezen. Nooit wijzigen vanuit Calotel.
+- SQL voert de eigenaar zelf uit in de SQL Editor van Supabase. Nieuwe SQL moet je zonder schade vaker kunnen uitvoeren.
+- Wijzigingen gaan via een wachtrij (`zet`, `wis`, `verwerk`), zodat de app ook zonder internet werkt.
+- `calotel_log` bewaart de voedingswaarden per 100 g op het moment van invoeren. Een product later aanpassen verandert het verleden niet.
+
+## Rekenregels
+- Ze wegen de **bereide** maaltijd, **per bord**. Geen vraag "is alles op?" en geen totaalgewicht van de pan laten invoeren of onthouden. Daar is bewust voor gekozen.
+- Recept: som van de ingrediënten met NEVO, gedeeld door het geschatte gewicht na koken, keer het gewicht op het bord.
+- Gewicht na koken: vochtverlies per recept instelbaar (`calotel_recepten.verlies`). Droge pasta en rijst tellen met hun gekookte gewicht, behalve als het vocht al in het recept staat (soep, risotto, lasagne, 200 g water of bouillon of meer).
+- Een ingrediënt koppel je één keer (`calotel_koppelingen`) en dat geldt voor alle recepten. AI kiest alleen uit aangeboden NEVO-codes en levert nooit calorieën. Zonder API-sleutel doet de app zelf een voorstel.
+- Standaardgewichten (`PER_STUK`, `PER_EENHEID`, `OPNAME`) zijn schattingen.
+- Maximum per dag: zelf ingevuld, geldt vanaf de dag van wijzigen. Sport telt niet mee.
+
+## Bronnen
+- NEVO (RIVM): waarden ongewijzigd gebruiken, met bron en versie in beeld. De eigenaar laadt het bestand in via Instellingen.
+- Open Food Facts: barcode via `/api/v2/product`, zoeken op naam alleen na een tik op de knop, niet tijdens het typen.
+
+## Stijl
+- Indeling en letters van Boodschappen, donkerblauw `#1A3A5C` van Cucina als hoofdkleur, oranje `#E8642A` als accent op het openingsscherm, bruin `#8A4B1E` voor gerechten uit Cucina, rood boven het maximum.
+- Bricolage Grotesque voor titels, Instrument Sans voor tekst, Playfair Display en Cormorant Garamond alleen op het openingsscherm.
+
+## Nog te controleren (versie 1.0)
+- Camera op de telefoons, zoeken op naam in Open Food Facts, en inladen van het echte NEVO-bestand. Alleen getest met nagebootste gegevens.
+
+## Bewust niet in versie 1
+Weekoverzicht, sport, community, meldingen, allergenen.
