@@ -13,7 +13,7 @@ Eigen app om calorieën te tellen, voor twee personen in één huishouden. Commu
 - `index.html`: de hele app in één bestand, gewone JavaScript, geen bouwstap.
 - `sw.js`: netwerk eerst, met cache als reserve. Alleen caches met voorvoegsel `calotel-`. Hoeft niet mee te veranderen bij een nieuwe `index.html`.
 - Hosting: GitHub Pages vanaf `main`, adres `/calotel/`. Alle apps van de eigenaar delen dezelfde origin en dus localStorage.
-- `tests/test.py`: doorloopt de hele app met nagebootste gegevens. Draait in twee delen tegelijk. Draai dit na elke wijziging en breid het uit bij nieuwe functies.
+- `tests/test.py`: doorloopt de hele app met nagebootste gegevens. Draait in drie delen tegelijk. Draai dit na elke wijziging en breid het uit bij nieuwe functies.
 - `supabase/functions/calotel-zoek`: de eigenaar plaatst deze zelf in Supabase, met "Verify JWT" uit.
 - Verhoog `VERSIE` in `index.html` bij elke wijziging.
 
@@ -23,7 +23,7 @@ Eigen app om calorieën te tellen, voor twee personen in één huishouden. Commu
 - De tabel `recipes` van Cucina wordt alleen gelezen. Nooit wijzigen vanuit Calotel.
 - SQL voert de eigenaar zelf uit in de SQL Editor van Supabase. Nieuwe SQL moet je zonder schade vaker kunnen uitvoeren en staat in `supabase/`.
 - Wijzigingen gaan via een wachtrij (`zet`, `wis`, `verwerk`), zodat de app ook zonder internet werkt.
-- `calotel_log` bewaart de voedingswaarden per 100 g op het moment van invoeren. Een product later aanpassen verandert het verleden niet.
+- `calotel_log` bewaart de voedingswaarden per 100 g op het moment van invoeren. Een product later aanpassen verandert het verleden niet. Alleen "Naam aanpassen" werkt ook door in oude regels (`wijzig`, een PATCH via de wachtrij), nooit de waarden.
 
 ## Rekenregels
 - Ze wegen de **bereide** maaltijd, **per bord**. Geen vraag "is alles op?" en geen totaalgewicht van de pan laten invoeren of onthouden. Daar is bewust voor gekozen.
@@ -46,6 +46,7 @@ Eigen app om calorieën te tellen, voor twee personen in één huishouden. Commu
 ## Bronnen
 - NEVO (RIVM): waarden ongewijzigd gebruiken, met bron en versie in beeld. De eigenaar laadt het bestand in via Instellingen.
 - Open Food Facts: barcode via `/api/v2/product`, zoeken op naam alleen na een tik op de knop, niet tijdens het typen. Zoeken loopt via de Edge Function `calotel-zoek`, omdat de oude zoekdienst vaak 503 geeft en de nieuwe geen browser toelaat.
+- Namen uit Open Food Facts gaan door `netNaam`: hoofdletterwoorden klein, "Nutri-Score" eruit en alleen hele Engelse namen vertaald (`ENGELS`). Al bewaarde producten blijven zoals ze zijn. NEVO-namen kun je niet aanpassen.
 
 ## Stijl
 - Indeling en letters van Boodschappen, donkerblauw `#1A3A5C` van Cucina als hoofdkleur, oranje `#E8642A` als accent op het openingsscherm, bruin `#8A4B1E` voor gerechten uit Cucina, rood boven het maximum.

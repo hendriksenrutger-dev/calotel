@@ -116,7 +116,7 @@ h2+.verd{padding-top:10px}.verd{display:flex;align-items:center;gap:10px;padding
 <script>
 'use strict';
 /* ============ INSTELLINGEN ============ */
-const VERSIE = '1.4';
+const VERSIE = '1.5';
 const SB_URL = 'https://kegpsbtlfnqxrwiaeovc.supabase.co';
 const SB_KEY = 'sb_publishable_4afcXICjvnZHcjxruVoMRA_PKFBp1hp';     // openbare sleutel, zelfde als Cucina en Boodschappen
 const SESSION_KEY = 'cucina_session';                                // gedeelde inlog met Cucina
@@ -218,11 +218,13 @@ let wachtrij = lees('ct_wachtrij', []);
 const bewaar = () => { schrijf('ct_wachtrij', wachtrij); schrijf('ct_data', D); };
 const zelfde = (t, a, b) => PK[t].every(k => String(a[k]) === String(b[k]));
 function pasToe(op) {
+  if (op.waar) { D[LIJST[op.t]] = D[LIJST[op.t]].map(x => Object.keys(op.waar).every(k => String(x[k]) === String(op.waar[k])) ? { ...x, ...op.rij } : x); return; }
   const k = LIJST[op.t], i = D[k].findIndex(x => zelfde(op.t, x, op.rij));
   if (op.weg) { if (i >= 0) D[k].splice(i, 1); } else if (i >= 0) D[k][i] = { ...D[k][i], ...op.rij }; else D[k].push({ ...op.rij });
 }
 function zet(t, ...rijen) { rijen.forEach(rij => { const op = { t, rij }; pasToe(op); wachtrij.push(op); }); bewaar(); verwerk(); }
 function wis(t, rij) { const op = { t, rij, weg: true }; pasToe(op); wachtrij.push(op); bewaar(); verwerk(); }
+function wijzig(t, waar, rij) { const op = { t, waar, rij }; pasToe(op); wachtrij.push(op); bewaar(); verwerk(); }      // alle regels die passen, ook oude die hier niet geladen zijn
 let bezig = false, klaarOps = [], laadNr = 0;      // klaarOps: net verstuurde wijzigingen, zie laad()
 async function verwerk() {
   if (bezig) return; bezig = true;
@@ -231,6 +233,7 @@ async function verwerk() {
       const op = wachtrij[0];
       try {
         if (op.weg) await api('DELETE', op.t + '?' + PK[op.t].map(k => k + '=eq.' + encodeURIComponent(op.rij[k])).join('&'));
+        else if (op.waar) await api('PATCH', op.t + '?' + Object.entries(op.waar).map(([k, v]) => k + '=eq.' + encodeURIComponent(v)).join('&'), op.rij);
         else await api('POST', op.t + '?on_conflict=' + PK[op.t].join(','), op.rij, 'resolution=merge-duplicates,return=minimal');
       } catch (e) {
         if (!e.status || e.status === 401 || e.status === 408 || e.status === 429 || e.status >= 500) break;       // later opnieuw
@@ -371,10 +374,22 @@ function leesbaar(n) {
 
 /* ============ OPEN FOOD FACTS ============ */
 const OFF_VELDEN = 'code,product_name,product_name_nl,brands,nutriments,serving_quantity';
+// Namen in Open Food Facts komen soms letterlijk van de verpakking. Alleen veilige dingen: verder kan iemand zelf 'Naam aanpassen' gebruiken.
+const AFKORTING = new Set('AH BBQ XL XXL UHT BIO MSC ASC USA UK IPA'.split(' '));
+const ENGELS = { milk: 'Melk', 'whole milk': 'Volle melk', 'semi skimmed milk': 'Halfvolle melk', 'skimmed milk': 'Magere melk', buttermilk: 'Karnemelk', 'oat milk': 'Havermelk', 'oat drink': 'Haverdrank', 'soy milk': 'Sojamelk', 'soya drink': 'Sojadrank', 'almond milk': 'Amandelmelk', 'almond drink': 'Amandeldrank', yogurt: 'Yoghurt', yoghurt: 'Yoghurt', 'greek yogurt': 'Griekse yoghurt', 'greek yoghurt': 'Griekse yoghurt', cheese: 'Kaas', 'cream cheese': 'Roomkaas', 'cottage cheese': 'Hüttenkäse', butter: 'Boter', 'peanut butter': 'Pindakaas', cream: 'Room', 'whipping cream': 'Slagroom', bread: 'Brood', 'whole wheat bread': 'Volkorenbrood', 'white bread': 'Witbrood', eggs: 'Eieren', rice: 'Rijst', 'brown rice': 'Zilvervliesrijst', oats: 'Havermout', 'rolled oats': 'Havermout', oatmeal: 'Havermout', 'orange juice': 'Sinaasappelsap', 'apple juice': 'Appelsap', 'chicken breast': 'Kipfilet', 'minced beef': 'Rundergehakt', salmon: 'Zalm', tuna: 'Tonijn', 'olive oil': 'Olijfolie', honey: 'Honing', sugar: 'Suiker', salt: 'Zout', 'dark chocolate': 'Pure chocolade', 'milk chocolate': 'Melkchocolade', nuts: 'Noten', 'mixed nuts': 'Gemengde noten', almonds: 'Amandelen', walnuts: 'Walnoten', peanuts: 'Pinda\'s', 'tomato ketchup': 'Tomatenketchup', mayonnaise: 'Mayonaise' };
+function netNaam(naam) {
+  const oud = String(naam || '').replace(/\s+/g, ' ').trim(), hoofd = /[A-ZÀ-Þ]/.test(oud) && oud === oud.toUpperCase();
+  let n = oud.replace(/nutri[\s-]*score(\s*:?\s*[a-e](?![\p{L}\p{N}'’-]))?/giu, ' ').replace(/[®™©]/g, '').split(/\s+/).filter(Boolean).map(w => {
+    w = w.replace(/^[-–]+(.+?)[-–]+$/, '$1'); const l = w.replace(/[^\p{L}]/gu, '');
+    return l && !/\d/.test(w) && l === l.toUpperCase() && !AFKORTING.has(l) && (hoofd ? l.length > 1 : l.length > 3) ? w.toLowerCase() : w;      // hele naam in hoofdletters: alles klein, anders alleen lange woorden
+  }).join(' ').replace(/^[\s,;:|–-]+|[\s,;:|–-]+$/g, '');
+  n = ENGELS[norm(n).replace(/-/g, ' ')] || n; if (!n) return oud;
+  return /^\p{Ll}[\p{Ll}'’-]*$/u.test(n.split(' ')[0]) ? hoofdletter(n) : n;      // merknamen als iChoc blijven zoals ze zijn
+}
 function vanOff(p) {
   const n = p.nutriments || {}, g = k => n[k] == null || n[k] === '' ? null : getal(n[k]);
   let kcal = g('energy-kcal_100g'); if (kcal == null && g('energy_100g') != null) kcal = g('energy_100g') / 4.184;
-  return { id: String(p.code), barcode: String(p.code), naam: String(p.product_name_nl || p.product_name || '').trim(), merk: String(p.brands || '').split(',')[0].trim(), kcal: kcal == null ? null : rond(kcal), eiwit: g('proteins_100g'), koolh: g('carbohydrates_100g'), vet: g('fat_100g'), vezel: g('fiber_100g'), suiker: g('sugars_100g'), natrium: g('sodium_100g') != null ? rond(g('sodium_100g') * 1000, 1) : g('salt_100g') != null ? rond(g('salt_100g') * 400, 1) : null, chol: g('cholesterol_100g') != null ? rond(g('cholesterol_100g') * 1000, 1) : null, portie: getal(p.serving_quantity) || null, herkomst: 'off' };
+  return { id: String(p.code), barcode: String(p.code), naam: netNaam(p.product_name_nl || p.product_name), merk: String(p.brands || '').split(',')[0].trim(), kcal: kcal == null ? null : rond(kcal), eiwit: g('proteins_100g'), koolh: g('carbohydrates_100g'), vet: g('fat_100g'), vezel: g('fiber_100g'), suiker: g('sugars_100g'), natrium: g('sodium_100g') != null ? rond(g('sodium_100g') * 1000, 1) : g('salt_100g') != null ? rond(g('salt_100g') * 400, 1) : null, chol: g('cholesterol_100g') != null ? rond(g('cholesterol_100g') * 1000, 1) : null, portie: getal(p.serving_quantity) || null, herkomst: 'off' };
 }
 const compleet = p => p.naam && [p.kcal, p.eiwit, p.koolh, p.vet].every(v => v != null);
 // Klopt de energie ongeveer met eiwit, koolhydraten en vet? (ruime marge voor vezels en alcohol)
@@ -710,12 +725,13 @@ const V = {
     return `${kop(x.naam)}${e ? `<div class="tabs" style="grid-template-columns:repeat(2,minmax(0,1fr))">${[['stuk', hoofdletter(e.mv)], ['gram', 'Gram']].map(([m, n]) => `<button data-a="modus" data-x="${m}" class="${S.modus === m ? 'aan' : ''}" aria-pressed="${S.modus === m}">${n}</button>`).join('')}</div>` : ''}<div><label class="label" for="g">${st ? 'Hoeveel ' + e.mv + '? (1 ' + e.enk + ' is ongeveer ' + komma(e.gram) + ' g)' : 'Hoeveel gram?'}</label><div class="gram"><button data-a="stap" data-x="-1" aria-label="Minder">${st ? '−1' : '−10'}</button><input id="g" inputmode="decimal" value="${komma(st ? S.gram / e.gram : S.gram)}"><button data-a="stap" data-x="1" aria-label="Meer">${st ? '+1' : '+10'}</button></div></div>
     <div class="uitkomst" id="uitkomst">${uitkomst()}</div>${x.bron !== 'recept' && twijfel(x) ? '<p class="let">De calorieën passen niet goed bij eiwit, koolhydraten en vet. Controleer het etiket.</p>' : ''}${maaltijdKeuze()}
     <button class="hoofd" data-a="bewaarItem">${nieuw ? 'Toevoegen' : 'Opslaan'}</button>${nieuw ? '' : '<button class="link gevaar" style="text-align:center" data-a="verwijder">Verwijderen</button>'}
-    ${x.bron === 'recept' ? '' : `<button class="link" style="text-align:center" data-a="pasAan">Klopt dit niet? Waarden aanpassen</button><p class="klein" style="text-align:center">${komma(x.kcal)} kcal per 100 g. Bron: ${bronTekst(x)}</p>`}`;
+    ${x.bron === 'product' && D.prod.some(p => p.id === x.bron_id) ? '<button class="link" style="text-align:center" data-a="naamAan">Naam aanpassen</button>' : ''}${x.bron === 'recept' ? '' : `<button class="link" style="text-align:center" data-a="pasAan">Klopt dit niet? Waarden aanpassen</button><p class="klein" style="text-align:center">${komma(x.kcal)} kcal per 100 g. Bron: ${bronTekst(x)}</p>`}`;
   },
   form() {
     const f = S.form, v = (k, n, extra = 'inputmode="decimal"') => `<div><label class="label" for="f-${k}">${n}</label><input class="veld" id="f-${k}" ${extra} value="${esc(f[k] == null ? '' : typeof f[k] === 'number' ? komma(f[k]) : f[k])}"></div>`;
     return `${kop(f.bestaat ? 'Waarden aanpassen' : 'Nieuw product')}<p class="zacht">Neem de waarden per 100 g (of 100 ml) over van het etiket.</p>${v('naam', 'Naam', 'maxlength="120"')}${v('merk', 'Merk (mag leeg)', 'maxlength="80"')}${v('kcal', 'Calorieën (kcal, niet kJ)')}${v('eiwit', 'Eiwit (g)')}${v('koolh', 'Koolhydraten (g)')}${v('vet', 'Vet (g)')}<p class="zacht">Deze drie mogen leeg blijven als ze niet op het etiket staan.</p>${v('suiker', 'Waarvan suikers (g)')}${v('vezel', 'Vezels (g)')}${v('zout', 'Zout (g)')}<button class="hoofd" data-a="bewaarForm">Product opslaan</button>`;
   },
+  naam: () => `${kop('Naam aanpassen')}<div><label class="label" for="n-naam">Naam</label><input class="veld" id="n-naam" maxlength="120" value="${esc(S.naamVan.naam)}"></div><p class="zacht">${S.naamVan.merk ? 'Het merk (' + esc(S.naamVan.merk) + ') blijft erachter staan. ' : ''}De nieuwe naam komt ook in jullie logboeken, bij alles wat al is ingevuld. De voedingswaarden veranderen niet.</p><button class="hoofd" data-a="bewaarNaam">Naam opslaan</button>`,
   koppel() {
     const r = S.recept, n = nevo.length, schat = r.nutrition && getal(r.nutrition.kcal) > 0;
     const schatKnop = schat ? '<button class="tweede" data-a="schatting">Voorlopig de AI-schatting van Cucina gebruiken</button>' : '';
@@ -801,6 +817,16 @@ const A = {
   },
   verwijder() { const b = S.bewerk; wis(T.log, { id: b.id }); huis(); toast(b.naam + ' verwijderd', 'Ongedaan maken', () => { zet(T.log, b); render(); }); },
   pasAan() { const x = S.item, p = x.bron === 'product' && D.prod.find(q => q.id === x.bron_id); openForm(p ? { ...p, bestaat: true } : { naam: x.naam, kcal: x.kcal, eiwit: x.eiwit, koolh: x.koolh, vet: x.vet, ...extras(x), bestaat: true }); },
+  naamAan() { const p = D.prod.find(q => q.id === S.item.bron_id); if (p) { S.naamVan = p; naar('naam'); } },
+  bewaarNaam() {
+    const naam = $('#n-naam').value.replace(/\s+/g, ' ').trim(), p = D.prod.find(q => q.id === S.naamVan.id); if (!naam) return toast('Vul een naam in'); if (!p) return terug();
+    if (naam !== p.naam) {
+      const nieuw = { ...p, naam }, vol = alsItem(nieuw, 'product').naam;
+      zet(T.prod, nieuw); wijzig(T.log, { bron: 'product', bron_id: p.id }, { naam: vol });
+      S.item = { ...S.item, naam: vol }; if (S.bewerk) S.bewerk = { ...S.bewerk, naam: vol }; toast('Naam aangepast');
+    }
+    terug();
+  },
   bewaarForm() {
     const f = S.form, w = k => $('#f-' + k).value.trim(), leeg = k => w(k) === '' ? null : getal(w(k)), naam = w('naam'), kcal = getal(w('kcal'));
     if (!naam) return toast('Vul een naam in'); if (w('kcal') === '') return toast('Vul de calorieën in'); if (kcal > 950) return toast('Meer dan 950 kcal per 100 g kan niet. Is dit de waarde in kJ?');
