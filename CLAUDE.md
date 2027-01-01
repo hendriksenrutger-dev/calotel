@@ -50,8 +50,5 @@ Eigen app om calorieën te tellen, voor twee personen in één huishouden. Commu
 ## Getest door de eigenaar
 - Inloggen, opslaan, het echte NEVO-bestand (csv) en een recept uit Cucina werken.
 
-## Nog te controleren
-- De Edge Function `calotel-zoek` met de echte zoekdienst.
-
 ## Bewust niet in versie 1
 Weekoverzicht, sport, community, meldingen, allergenen.
