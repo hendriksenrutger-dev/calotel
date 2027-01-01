@@ -29,6 +29,7 @@ Eigen app om calorieën te tellen, voor twee personen in één huishouden. Commu
 - Gewicht na koken: vochtverlies per recept instelbaar (`calotel_recepten.verlies`). Droge pasta en rijst tellen met hun gekookte gewicht, behalve als het vocht al in het recept staat (soep, risotto, lasagne, 200 g water of bouillon of meer).
 - Een ingrediënt koppel je één keer (`calotel_koppelingen`) en dat geldt voor alle recepten. AI kiest alleen uit aangeboden NEVO-codes en levert nooit calorieën. Zonder API-sleutel doet de app zelf een voorstel.
 - Standaardgewichten (`PER_STUK`, `PER_EENHEID`, `OPNAME`) zijn schattingen.
+- Wisselen van persoon staat alleen bij Instellingen, bewust niet op het dagscherm. De keuze blijft op het apparaat bewaard.
 - Maximum per dag: zelf ingevuld, geldt vanaf de dag van wijzigen. Sport telt niet mee.
 
 ## Bronnen
