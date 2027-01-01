@@ -53,9 +53,7 @@ Eigen app om calorieën te tellen, voor twee personen in één huishouden. Commu
 
 ## Getest door de eigenaar
 - Inloggen, opslaan, het echte NEVO-bestand (csv) en een recept uit Cucina werken.
-
-## Nog te controleren
-- Versie 1.4: `supabase/calotel-1.4.sql` uitvoeren, daarna het echte NEVO-bestand opnieuw inladen (kolommen FIBT, SUGAR, NA en CHORL).
+- Versie 1.4: de SQL is uitgevoerd, het echte NEVO-bestand is opnieuw ingeladen en het werkt.
 
 ## Bewust niet gebouwd
 Sport, community, meldingen, allergenen.
