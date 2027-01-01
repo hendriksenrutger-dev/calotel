@@ -13,7 +13,7 @@ Eigen app om calorieën te tellen, voor twee personen in één huishouden. Commu
 - `index.html`: de hele app in één bestand, gewone JavaScript, geen bouwstap.
 - `sw.js`: netwerk eerst, met cache als reserve. Alleen caches met voorvoegsel `calotel-`. Hoeft niet mee te veranderen bij een nieuwe `index.html`.
 - Hosting: GitHub Pages vanaf `main`, adres `/calotel/`. Alle apps van de eigenaar delen dezelfde origin en dus localStorage.
-- `tests/test.py`: doorloopt de hele app met nagebootste gegevens. Draai dit na elke wijziging en breid het uit bij nieuwe functies.
+- `tests/test.py`: doorloopt de hele app met nagebootste gegevens. Draait in twee delen tegelijk. Draai dit na elke wijziging en breid het uit bij nieuwe functies.
 - `supabase/functions/calotel-zoek`: de eigenaar plaatst deze zelf in Supabase, met "Verify JWT" uit.
 - Verhoog `VERSIE` in `index.html` bij elke wijziging.
 
@@ -21,7 +21,7 @@ Eigen app om calorieën te tellen, voor twee personen in één huishouden. Commu
 - Zelfde Supabase-project en login als Cucina (repo `recepten`) en Boodschappen. Gedeelde sessie in localStorage onder `cucina_session`, met `expires_at` in milliseconden. Verander die vorm niet: de andere apps lezen en verversen hem ook.
 - Tabellen: `calotel_personen`, `calotel_log`, `calotel_producten`, `calotel_maxima`, `calotel_koppelingen`, `calotel_recepten`, `calotel_nevo`. Toegang via RLS met `public.is_toegestaan()`.
 - De tabel `recipes` van Cucina wordt alleen gelezen. Nooit wijzigen vanuit Calotel.
-- SQL voert de eigenaar zelf uit in de SQL Editor van Supabase. Nieuwe SQL moet je zonder schade vaker kunnen uitvoeren.
+- SQL voert de eigenaar zelf uit in de SQL Editor van Supabase. Nieuwe SQL moet je zonder schade vaker kunnen uitvoeren en staat in `supabase/`.
 - Wijzigingen gaan via een wachtrij (`zet`, `wis`, `verwerk`), zodat de app ook zonder internet werkt.
 - `calotel_log` bewaart de voedingswaarden per 100 g op het moment van invoeren. Een product later aanpassen verandert het verleden niet.
 
@@ -38,6 +38,10 @@ Eigen app om calorieën te tellen, voor twee personen in één huishouden. Commu
 - Keuzes bij de ingrediënten van een recept worden meteen bewaard (`keuzeVast`, `ct_concept`), zodat niemand opnieuw hoeft te beginnen.
 - De pijltjes naast de week bladeren alleen. De gekozen dag verandert pas als je op een dag tikt. Een andere dag dan vandaag krijgt een duidelijke melding.
 - Maximum per dag: zelf ingevuld, geldt vanaf de dag van wijzigen. Sport telt niet mee.
+- Extra waarden per 100 g (`EXTRA`): `vezel` en `suiker` in g, `natrium` en `chol` in mg. Leeg betekent onbekend, nooit 0, en dat staat in beeld. Zout is natrium x 2,5. Ontbreekt een waarde bij één ingrediënt, dan is die voor het hele gerecht onbekend.
+- Percentages zijn het aandeel in de calorieën (4, 9 en 4 kcal per gram), samen precies 100.
+- Statistieken: week is 7 dagen, maand is 30 dagen. Vandaag en dagen zonder invoer tellen niet mee in het gemiddelde.
+- Zonder de SQL van 1.4 blijft de app werken en slaat hij de extra waarden over.
 
 ## Bronnen
 - NEVO (RIVM): waarden ongewijzigd gebruiken, met bron en versie in beeld. De eigenaar laadt het bestand in via Instellingen.
@@ -50,5 +54,8 @@ Eigen app om calorieën te tellen, voor twee personen in één huishouden. Commu
 ## Getest door de eigenaar
 - Inloggen, opslaan, het echte NEVO-bestand (csv) en een recept uit Cucina werken.
 
-## Bewust niet in versie 1
-Weekoverzicht, sport, community, meldingen, allergenen.
+## Nog te controleren
+- Versie 1.4: `supabase/calotel-1.4.sql` uitvoeren, daarna het echte NEVO-bestand opnieuw inladen (kolommen FIBT, SUGAR, NA en CHORL).
+
+## Bewust niet gebouwd
+Sport, community, meldingen, allergenen.

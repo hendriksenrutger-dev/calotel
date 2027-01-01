@@ -1,23 +1,28 @@
 """Doorloopt Calotel in Chrome met een nagebootste Supabase, NEVO-tabel, Open Food Facts en AI.
 Geen echte gegevens of verbindingen. Nodig: python3, playwright, openpyxl en Chrome of Chromium.
 Draaien: python3 tests/test.py   (elke regel hoort met OK te beginnen; schermafdrukken in /tmp/s_*.png)"""
-import os,shutil
+import os,shutil,subprocess,sys,tempfile
+# Zonder argument: deel 1 (basis) en deel 2 (voeding en statistieken) tegelijk, elk met een eigen poort en map
+if len(sys.argv)<2:
+    d=[subprocess.Popen([sys.executable,'-u',__file__,n],stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True) for n in '12']
+    uit=[x.communicate()[0] for x in d];print('\n'.join(uit));fout=any(x.returncode for x in d) or 'FOUT' in ''.join(uit);print('NIET GOED' if fout else 'ALLES GOED');sys.exit(fout)
+DEEL=sys.argv[1];POORT=8122+int(DEEL);TMP=tempfile.mkdtemp()
 ROOT=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CHROME=next((p for p in map(shutil.which,["google-chrome","chromium","chromium-browser"]) if p),None)
 import json,re,datetime,openpyxl,zipfile,urllib.parse as U
 from playwright.sync_api import sync_playwright
-hdr=['NEVO-versie/NEVO-version','Voedingsmiddelgroep','Food group','NEVO-code','Voedingsmiddelnaam/Dutch food name','Engelse naam/Food name','Synoniem','Hoeveelheid/Quantity','ENERCJ (kJ)','ENERCC (kcal)','PROT (g)','PROTPL (g)','FAT (g)','CHO (g)','SUGAR (g)']
+hdr=['NEVO-versie/NEVO-version','Voedingsmiddelgroep','Food group','NEVO-code','Voedingsmiddelnaam/Dutch food name','Engelse naam/Food name','Synoniem','Hoeveelheid/Quantity','ENERCJ (kJ)','ENERCC (kcal)','PROT (g)','PROTPL (g)','FAT (g)','CHO (g)','SUGAR (g)','FIBT (g)','NA (mg)','CHORL (mg)']
 base=[('Yoghurt halfvolle',46,4,1.5,4.2,''),('Brood volkoren-',235,10,2.5,40,'volkorenbrood'),('Kipfilet rauw',108,23.3,1.6,0,''),('Kipfilet bereid',155,30,4,0,''),('Rijst witte rauw',352,7,.8,78,''),('Rijst witte gekookt',146,3,.3,32,''),('Uien rauw',37,1.2,.1,6,'ui'),('Uien gebakken',90,1.5,5,7,''),('Olie olijf-',900,0,100,0,''),('Olie zonnebloem-',900,0,100,0,''),('Kokosmelk blik',180,1.6,18,3,''),('Knoflook rauw',149,6,.5,28,''),('Tomaten rauw',20,.7,.3,2.9,''),('Aardappelen rauw',82,2,.1,17,''),('Gehakt runder- rauw',230,19,17,0,'rundergehakt'),('Pasta witte ongekookt',354,12,1.8,71,'spaghetti'),('Ei kippen- rauw gem',132,12.3,9.7,.2,''),('Ei kippen- gekookt gem',128,12.3,9.1,.2,''),('Ei kippen- gebakken',220,13,18,.2,''),('Eiwitreep m pinda',506,30,25,30,''),('Eipoeder kippen-',574,46,42,2,''),('Eiwit kippenei rauw',44,10,0,1,''),('Paprika rode rauw',32,1,.3,5,'')]
 dec=lambda x:str(x).replace('.',',')
-rows=[['NEVO-Online 2025 9.0','1','g',str(i+1),n,'e',syn,'per 100g','1',dec(k),dec(p),'0',dec(f),dec(c),'0'] for i,(n,k,p,f,c,syn) in enumerate(base)]
-rows+=[['NEVO-Online 2025 9.0','1','g',str(1000+i),f'Testproduct {i}','e','','per 100g','1','100','1','0','1','20','0'] for i in range(1200)]
+rows=[['NEVO-Online 2025 9.0','1','g',str(i+1),n,'e',syn,'per 100g','1',dec(k),dec(p),'0',dec(f),dec(c),dec(c/2),'2,5','100','7'] for i,(n,k,p,f,c,syn) in enumerate(base)]
+rows+=[['NEVO-Online 2025 9.0','1','g',str(1000+i),f'Testproduct {i}','e','','per 100g','1','100','1','0','1','20','0','1','10',''] for i in range(1200)]
 csv='\n'.join('|'.join('"'+c+'"' for c in r) for r in [hdr]+rows)
-open('/tmp/NEVO2025_v9.0.csv','w',encoding='utf-8').write(csv)
-z=zipfile.ZipFile('/tmp/nevo.zip','w',zipfile.ZIP_DEFLATED);z.writestr('NEVO2025_v9.0_Details.csv','x'*50+'\n'+'|'.join(hdr)+'\n');z.writestr('NEVO2025_v9.0_Recepten_Recipes.csv','a|b\n1|2');z.write('/tmp/NEVO2025_v9.0.csv','NEVO2025_v9.0.csv');z.close()
+open(TMP+'/NEVO2025_v9.0.csv','w',encoding='utf-8').write(csv)
+z=zipfile.ZipFile(TMP+'/nevo.zip','w',zipfile.ZIP_DEFLATED);z.writestr('NEVO2025_v9.0_Details.csv','x'*50+'\n'+'|'.join(hdr)+'\n');z.writestr('NEVO2025_v9.0_Recepten_Recipes.csv','a|b\n1|2');z.write(TMP+'/NEVO2025_v9.0.csv','NEVO2025_v9.0.csv');z.close()
 wb=openpyxl.Workbook();ws=wb.active;ws.append(hdr)
-for r in rows[:150]: ws.append(r[:3]+[int(r[3])]+r[4:9]+[float(x.replace(',','.')) for x in r[9:]])
-wb.save('/tmp/nevo.xlsx')
-DB={t:[] for t in ['log','producten','maxima','koppelingen','recepten','nevo','personen']};DB['personen']=[{'id':1,'naam':'Anna'},{'id':2,'naam':'Bram'}]
+for r in rows[:150]: ws.append(r[:3]+[int(r[3])]+r[4:9]+[float(x.replace(',','.')) if x else None for x in r[9:]])
+wb.save(TMP+'/nevo.xlsx')
+DB={t:[] for t in ['log','producten','maxima','koppelingen','recepten','nevo','personen']};geen14=[False];X=['vezel','suiker','natrium','chol'];DB['personen']=[{'id':1,'naam':'Anna'},{'id':2,'naam':'Bram'}]
 REC=[{'id':7,'name':'Kipcurry met rijst','category':'kip','nutrition':{'kcal':130,'protein':8,'carbs':14,'fat':4},'ingredients':['400 g kipfilet, in blokjes','300 g rijst','1 blik kokosmelk (400 ml)','2 uien','2 el olijfolie','zout en peper','Voor de garnering:']},{'id':8,'name':'Spaghetti','category':'pasta','nutrition':None,'ingredients':'["500 gr spaghetti","500 g rundergehakt"]'}]
 offs=[False];fn=[False];offline=[False];errs=[];ai=[0]
 def route(r):
@@ -32,16 +37,19 @@ def route(r):
         if t=='recipes': return r.fulfill(headers=h,json=REC)
         L=DB[t[8:]]
         if q.method=='GET':
+            if 'vezel' in P: return r.fulfill(headers=h,json=[{'code':1}] if any(x.get('vezel') is not None for x in L) else [])
             o=int(P.get('offset',0));return r.fulfill(headers=h,json=L[o:o+1000])
         if q.method=='POST':
-            b=json.loads(q.post_data);b=b if isinstance(b,list) else [b];k=P['on_conflict'].split(',')
+            b=json.loads(q.post_data);b=b if isinstance(b,list) else [b]
+            if geen14[0] and any(k in x for x in b for k in X): return r.fulfill(status=400,headers=h,json={'code':'PGRST204','message':'Could not find the column'})
+            k=P['on_conflict'].split(',')
             for x in b:
                 L[:]=[y for y in L if any(y[c]!=x[c] for c in k)];L.append(x)
             return r.fulfill(status=201,headers=h,body='')
         if q.method=='DELETE':
             L[:]=[y for y in L if y['id']!=P['id'][3:]];return r.fulfill(status=204,headers=h)
     if 'openfoodfacts' in u.hostname:
-        p={'code':'8710400000001','product_name':'Krokante Muesli','brands':'AH','nutriments':{'energy_100g':1736,'proteins_100g':9,'carbohydrates_100g':65,'fat_100g':12}}
+        p={'code':'8710400000001','product_name':'Krokante Muesli','brands':'AH','nutriments':{'energy_100g':1736,'proteins_100g':9,'carbohydrates_100g':65,'fat_100g':12,'fiber_100g':8}}
         if '/api/v2' in u.path:
             return r.fulfill(headers={'access-control-allow-origin':'*'},status=200 if '0001' in u.path else 404,json={'product':p} if '0001' in u.path else {'status':0})
         if offs[0]: return r.fulfill(status=503,body='x')
@@ -58,60 +66,98 @@ H=functools.partial(http.server.SimpleHTTPRequestHandler,directory=ROOT);H.log_m
 class Q(http.server.SimpleHTTPRequestHandler):
     def __init__(s,*a,**k): super().__init__(*a,directory=ROOT,**k)
     def log_message(s,*a): pass
-srv=http.server.ThreadingHTTPServer(('localhost',8123),Q);threading.Thread(target=srv.serve_forever,daemon=True).start()
+srv=http.server.ThreadingHTTPServer(('localhost',POORT),Q);threading.Thread(target=srv.serve_forever,daemon=True).start()
 def ok(c,m): print(('OK   ' if c else 'FOUT ')+m)
 with sync_playwright() as p:
     b=p.chromium.launch(executable_path=CHROME,args=['--no-sandbox']);c=b.new_context(viewport={'width':390,'height':844},device_scale_factor=1,service_workers='block',locale='nl-NL',timezone_id='Europe/Amsterdam');c.route('**/*',route);g=c.new_page()
-    g.on('pageerror',lambda e:errs.append(str(e)));g.goto('http://localhost:8123/');g.wait_for_timeout(1000)
+    g.on('pageerror',lambda e:errs.append(str(e)));g.goto(f'http://localhost:{POORT}/');g.wait_for_timeout(1000)
     sh=lambda n:g.screenshot(path=f'/tmp/s_{n}.png')
     g.fill('#l-e','test@voorbeeld.nl');g.fill('#l-w','x');g.click('text=Inloggen');g.click('button:has-text("Anna")');g.wait_for_timeout(800)
     ok('Stel een maximum' in g.inner_text('#app'),'inloggen en persoon kiezen')
-    g.click('[aria-label=Instellingen]');g.fill('#m1','2000');g.fill('#m2','1800');g.click('[data-a=bewaarMax]')
-    for f in ['/tmp/nevo.xlsx','/tmp/nevo.zip']:
-        g.set_input_files('#nevo-bestand',f);g.wait_for_timeout(1500);print('   ',g.inner_text('#toast'),len(DB['nevo']))
-    ok(len(DB['nevo'])==1223 and DB['nevo'][2]['koolh'] is not None,'NEVO uit xlsx en zip/csv');sh('inst')
-    g.click('[data-a=terug]');g.wait_for_timeout(300)
-    g.click('[aria-label="Ontbijt toevoegen"]');g.fill('#q','halfvolle');sh('zoek');g.click('[data-a=kiesItem]');g.fill('#g','180');ok('83 kcal' in g.inner_text('#uitkomst'),'180 g yoghurt = 83 kcal');sh('item');g.click('[data-a=bewaarItem]');g.wait_for_timeout(300)
-    ok('1.917' in g.inner_text('#app'),'resterend 1.917')
-    # scan via barcode typen
-    g.click('[aria-label="Ontbijt toevoegen"]');ok('+ 180 g' in g.inner_text('#uitslag'),'vaak gegeten met vaste hoeveelheid')
-    g.click('text=Scannen');g.fill('#scan-code','8710400000001');g.click('#scan-form button');g.wait_for_timeout(400);ok('Krokante Muesli (AH)' in g.inner_text('h1'),'barcode via Open Food Facts');g.fill('#g','40');ok('166 kcal' in g.inner_text('#uitkomst'),'kJ omgerekend: 166 kcal');g.click('[data-a=bewaarItem]');g.wait_for_timeout(300)
-    # onbekende barcode
-    g.click('[aria-label="Lunch toevoegen"]');g.click('text=Scannen');g.fill('#scan-code','8710400000002');g.click('#scan-form button');g.wait_for_timeout(400)
-    g.fill('#f-naam','Kroket');g.fill('#f-kcal','1100');g.click('[data-a=bewaarForm]');ok('kJ' in g.inner_text('#toast'),'kJ-fout afgevangen');g.fill('#f-kcal','220');g.fill('#f-vet','12,5');g.fill('#f-koolh','20');g.fill('#f-eiwit','7');g.click('[data-a=bewaarForm]');g.click('[data-a=bewaarItem]');g.wait_for_timeout(300);ok(DB['producten'][-1]['barcode']=='8710400000002','eigen product met barcode')
-    # OFF zoeken + XSS
-    g.click('[aria-label="Lunch toevoegen"]');g.fill('#q','muesli x');g.click('[data-a=zoekOff]');g.wait_for_timeout(400);ok('Halve <b>data</b>' in g.inner_text('#uitslag'),'tekst uit Open Food Facts veilig getoond');g.go_back();g.wait_for_timeout(300)
-    # recept zonder AI
-    g.click('[aria-label="Diner toevoegen"]');g.click('text=Cucina');sh('cucina');g.click('text=Kipcurry met rijst');g.wait_for_timeout(300);print(g.inner_text('.groep'));sh('koppel')
-    g.click('[data-a=andere] >> nth=1');g.wait_for_timeout(200);sh('kies');g.fill('#q','rijst witte rauw');g.click('[data-a=kiesItem]');g.wait_for_timeout(300)
-    g.click('[data-a=bevestig]');g.wait_for_timeout(300);t=g.inner_text('#app');print([l for l in t.split('\n') if 'per 100' in l])
-    kc=400*1.08+300*3.52+400*1.8+220*.37+30*9;w=(400+400+220+30)*.9+300*2.5;print('    verwacht',round(kc/w*100,1))
-    g.fill('#b1','450');g.fill('#b2','300');sh('borden');g.click('[data-a=bewaarBorden]');g.wait_for_timeout(400);ok(len([x for x in DB['log'] if x['bron']=='recept'])==2,'gerecht in beide logboeken');sh('dag')
-    g.screenshot(path='/tmp/s_dagvol.png',full_page=True)
-    # tweede recept met AI-sleutel
-    g.evaluate("localStorage.setItem('cucina_anthropic_key','k')");g.click('[aria-label="Snacks toevoegen"]');g.click('text=Cucina');g.click('.rij:has-text("Spaghetti")');g.wait_for_timeout(600);ok(ai[0]==1 and 'Pasta witte' in g.inner_text('.groep') and 'Rundergehakt' in g.inner_text('.groep'),'AI-koppeling');g.go_back();g.wait_for_timeout(200);g.go_back();g.wait_for_timeout(200)
-    # bewerken, verwijderen, ongedaan
-    g.click('.rij:has-text("Yoghurt")');g.click('[data-a=verwijder]');g.wait_for_timeout(300);n=len(DB['log']);g.click('#toast button');g.wait_for_timeout(300);ok(len(DB['log'])==n+1,'verwijderen en ongedaan maken')
-    # offline
-    offline[0]=True;g.click('.rij:has-text("Kroket")');g.click('[data-x=gram]');g.fill('#g','110');g.click('[data-a=bewaarItem]');g.wait_for_timeout(400);ok('1 nog niet' in g.inner_text('#status'),'offline bewaard');offline[0]=False;g.evaluate("dispatchEvent(new Event('online'))");g.wait_for_timeout(400);ok(any(x['gram']==110 for x in DB['log']),'daarna verstuurd')
-    # Bram, morgen-kopie
+    if DEEL=='1':
+        g.click('[aria-label=Instellingen]');g.fill('#m1','2000');g.fill('#m2','1800');g.click('[data-a=bewaarMax]')
+        for f in [TMP+'/nevo.xlsx',TMP+'/nevo.zip']:
+            g.set_input_files('#nevo-bestand',f);g.wait_for_timeout(1500);print('   ',g.inner_text('#toast'),len(DB['nevo']))
+        ok(len(DB['nevo'])==1223 and DB['nevo'][2]['koolh'] is not None,'NEVO uit xlsx en zip/csv');sh('inst')
+        g.click('[data-a=terug]');g.wait_for_timeout(300)
+        g.click('[aria-label="Ontbijt toevoegen"]');g.fill('#q','halfvolle');sh('zoek');g.click('[data-a=kiesItem]');g.fill('#g','180');ok('83 kcal' in g.inner_text('#uitkomst'),'180 g yoghurt = 83 kcal');sh('item');g.click('[data-a=bewaarItem]');g.wait_for_timeout(300)
+        ok('1.917' in g.inner_text('#app'),'resterend 1.917')
+        # scan via barcode typen
+        g.click('[aria-label="Ontbijt toevoegen"]');ok('+ 180 g' in g.inner_text('#uitslag'),'vaak gegeten met vaste hoeveelheid')
+        g.click('text=Scannen');g.fill('#scan-code','8710400000001');g.click('#scan-form button');g.wait_for_timeout(400);ok('Krokante Muesli (AH)' in g.inner_text('h1'),'barcode via Open Food Facts');g.fill('#g','40');ok('166 kcal' in g.inner_text('#uitkomst'),'kJ omgerekend: 166 kcal');g.click('[data-a=bewaarItem]');g.wait_for_timeout(300)
+        # onbekende barcode
+        g.click('[aria-label="Lunch toevoegen"]');g.click('text=Scannen');g.fill('#scan-code','8710400000002');g.click('#scan-form button');g.wait_for_timeout(400)
+        g.fill('#f-naam','Kroket');g.fill('#f-kcal','1100');g.click('[data-a=bewaarForm]');ok('kJ' in g.inner_text('#toast'),'kJ-fout afgevangen');g.fill('#f-kcal','220');g.fill('#f-vet','12,5');g.fill('#f-koolh','20');g.fill('#f-eiwit','7');g.click('[data-a=bewaarForm]');g.click('[data-a=bewaarItem]');g.wait_for_timeout(300);ok(DB['producten'][-1]['barcode']=='8710400000002','eigen product met barcode')
+        # OFF zoeken + XSS
+        g.click('[aria-label="Lunch toevoegen"]');g.fill('#q','muesli x');g.click('[data-a=zoekOff]');g.wait_for_timeout(400);ok('Halve <b>data</b>' in g.inner_text('#uitslag'),'tekst uit Open Food Facts veilig getoond');g.go_back();g.wait_for_timeout(300)
+        # recept zonder AI
+        g.click('[aria-label="Diner toevoegen"]');g.click('text=Cucina');sh('cucina');g.click('text=Kipcurry met rijst');g.wait_for_timeout(300);print(g.inner_text('.groep'));sh('koppel')
+        g.click('[data-a=andere] >> nth=1');g.wait_for_timeout(200);sh('kies');g.fill('#q','rijst witte rauw');g.click('[data-a=kiesItem]');g.wait_for_timeout(300)
+        g.click('[data-a=bevestig]');g.wait_for_timeout(300);t=g.inner_text('#app');print([l for l in t.split('\n') if 'per 100' in l])
+        kc=400*1.08+300*3.52+400*1.8+220*.37+30*9;w=(400+400+220+30)*.9+300*2.5;print('    verwacht',round(kc/w*100,1))
+        g.fill('#b1','450');g.fill('#b2','300');sh('borden');g.click('[data-a=bewaarBorden]');g.wait_for_timeout(400);ok(len([x for x in DB['log'] if x['bron']=='recept'])==2,'gerecht in beide logboeken');sh('dag')
+        g.screenshot(path='/tmp/s_dagvol.png',full_page=True)
+        # tweede recept met AI-sleutel
+        g.evaluate("localStorage.setItem('cucina_anthropic_key','k')");g.click('[aria-label="Snacks toevoegen"]');g.click('text=Cucina');g.click('.rij:has-text("Spaghetti")');g.wait_for_timeout(600);ok(ai[0]==1 and 'Pasta witte' in g.inner_text('.groep') and 'Rundergehakt' in g.inner_text('.groep'),'AI-koppeling');g.go_back();g.wait_for_timeout(200);g.go_back();g.wait_for_timeout(200)
+        # bewerken, verwijderen, ongedaan
+        g.click('.rij:has-text("Yoghurt")');g.click('[data-a=verwijder]');g.wait_for_timeout(300);n=len(DB['log']);g.click('#toast button');g.wait_for_timeout(300);ok(len(DB['log'])==n+1,'verwijderen en ongedaan maken')
+        # offline
+        offline[0]=True;g.click('.rij:has-text("Kroket")');g.click('[data-x=gram]');g.fill('#g','110');g.click('[data-a=bewaarItem]');g.wait_for_timeout(400);ok('1 nog niet' in g.inner_text('#status'),'offline bewaard');offline[0]=False;g.evaluate("dispatchEvent(new Event('online'))");g.wait_for_timeout(400);ok(any(x['gram']==110 for x in DB['log']),'daarna verstuurd')
+        # Bram, morgen-kopie
     
-    W=lambda n:(g.click('[aria-label=Instellingen]'),g.click(f'.pil:has-text("{n}")'),sh('inst11'),g.click('[data-a=terug]'),g.wait_for_timeout(300))
-    ok('Bram' not in g.inner_text('#app'),'geen namen op dagscherm');W('Bram');ok('maximaal 1.800' in g.inner_text('#app'),'wisselen via Instellingen');g.reload();g.wait_for_timeout(1500);ok('maximaal 1.800' in g.inner_text('#app'),'keuze blijft na herladen');W('Anna');sh('dag11')
-    y=(datetime.date.today()-datetime.timedelta(1)).isoformat()
-    for x in DB['log']: x['datum']=y
-    g.reload();g.wait_for_timeout(1500);g.click('[data-a=kopieer]');g.wait_for_timeout(300);ok(len([x for x in DB['log'] if x['datum']>y])==2,'ontbijt van gisteren gekopieerd');sh('kopie')
-    g.click('[aria-label="Week terug"]');ok('niet vandaag' not in g.inner_text('#app'),'pijltje bladert alleen, dag blijft vandaag');sh('week');g.click('.week button >> nth=3');ok('niet vandaag' in g.inner_text('#app'),'duidelijke melding op andere dag');sh('andere');g.click('text=Naar vandaag')
-    # eieren
-    g.click('[aria-label="Lunch toevoegen"]');g.fill('#q','ei');sh('ei');print('   ',g.inner_text('#uitslag').split('\n')[1:4]);g.click('.rij .n >> nth=0');sh('ei1');ok(g.input_value('#g')=='1','ei standaard 1 stuk');g.click('[aria-label=Meer]');ok(g.input_value('#g')=='2','plus 1 ei');g.click('[data-a=bewaarItem]');g.wait_for_timeout(300);ok(DB['log'][-1]['gram']==100 and '2 eieren' in g.inner_text('#app'),'2 eieren = 100 g in logboek')
-    # concept bewaard
-    DB['koppelingen'].clear();g.evaluate("localStorage.removeItem('cucina_anthropic_key')");g.reload();g.wait_for_timeout(1500);g.click('[aria-label="Diner toevoegen"]');g.click('text=Cucina');g.click('.rij:has-text("Kipcurry")');g.wait_for_timeout(200);g.fill('[data-ing="3"]','333');g.click('[data-a=andere] >> nth=0');g.fill('#q','kipfilet bereid');g.click('[data-a=kiesItem]');g.wait_for_timeout(300);g.reload();g.wait_for_timeout(1500)
-    g.click('[aria-label="Diner toevoegen"]');g.click('text=Cucina');g.click('.rij:has-text("Kipcurry")');g.wait_for_timeout(300);ok(g.input_value('[data-ing="3"]',timeout=3000)=='333' and 'Kipfilet bereid' in g.inner_text('.groep'),'keuzes bewaard na afsluiten');g.go_back();g.wait_for_timeout(200);g.go_back();g.wait_for_timeout(200)
-    # race: opslaan tijdens verversen
-    g.evaluate("laad()");g.click('[aria-label="Snacks toevoegen"]');g.click('[data-a=snel] >> nth=0');n=g.evaluate("D.log.length");g.wait_for_timeout(1200);ok(g.evaluate("D.log.length")==n,'niets kwijt bij verversen')
-    # oude zoekdienst stuk, geen functie
-    offs[0]=True;g.click('[aria-label="Snacks toevoegen"]');g.fill('#q','muesli z');g.click('[data-a=zoekOff]');g.wait_for_timeout(2500);ok('Scan de barcode' in g.inner_text('#toast'),'nette melding als zoeken niet lukt');fn[0]=True;g.click('[data-a=zoekOff]');g.wait_for_timeout(600);ok('Krokante Muesli' in g.inner_text('#uitslag'),'zoeken via Supabase-functie');g.go_back();g.wait_for_timeout(200)
-    g.set_viewport_size({'width':340,'height':700});ok(g.evaluate("document.documentElement.scrollWidth<=innerWidth"),'past op smal scherm')
-    print(g.evaluate("""['500 gr spaghetti','4 eieren','1 1/2 el olie','½ ui','2-3 teentjes knoflook','2 blikken tomatenblokjes à 400 g','1 blik mais (300 g)','snufje zout','1,5 l water','400 ml groentebouillon','2 grote courgettes','olijfolie','250 g spekjes'].map(t=>{const o=ontleed(t);return [o.naam,o.sleutel,standaardGram(o)].join(' / ')}).join('\\n')"""))
-    print(g.evaluate('''['150 g zachte, ongezouten boter','400 g kipfilet, in blokjes','3 grote, rijpe tomaten','zoete aardappel, geschild','verse koriander','koriander en peterselie (ter garnering)','1 bosje basilicum','100 g basilicum','basilicum en mozzarella','2 tl gerookt paprikapoeder','1 tl komijn, gemalen','snufje zout','2 tl kerriepoeder','handje peterselie, fijngehakt','gedroogde oregano','kruidenboter','1 rode peper','2 takjes tijm','200 g spinazie','scheutje melk'].map(t=>{const o=ontleed(t);return t+' => '+o.naam+(isKruid(o)||GEEN.test(norm(o.naam))?'  [telt niet mee]':'')}).join('\\n')'''))
-    print('paginafouten:',errs);b.close()
+        W=lambda n:(g.click('[aria-label=Instellingen]'),g.click(f'.pil:has-text("{n}")'),sh('inst11'),g.click('[data-a=terug]'),g.wait_for_timeout(300))
+        ok('Bram' not in g.inner_text('#app'),'geen namen op dagscherm');W('Bram');ok('maximaal 1.800' in g.inner_text('#app'),'wisselen via Instellingen');g.reload();g.wait_for_timeout(1500);ok('maximaal 1.800' in g.inner_text('#app'),'keuze blijft na herladen');W('Anna');sh('dag11')
+        y=(datetime.date.today()-datetime.timedelta(1)).isoformat()
+        for x in DB['log']: x['datum']=y
+        g.reload();g.wait_for_timeout(1500);g.click('[data-a=kopieer]');g.wait_for_timeout(300);ok(len([x for x in DB['log'] if x['datum']>y])==2,'ontbijt van gisteren gekopieerd');sh('kopie')
+        g.click('[aria-label="Week terug"]');ok('niet vandaag' not in g.inner_text('#app'),'pijltje bladert alleen, dag blijft vandaag');sh('week');g.click('.week button >> nth=3');ok('niet vandaag' in g.inner_text('#app'),'duidelijke melding op andere dag');sh('andere');g.click('text=Naar vandaag')
+        # eieren
+        g.click('[aria-label="Lunch toevoegen"]');g.fill('#q','ei');sh('ei');print('   ',g.inner_text('#uitslag').split('\n')[1:4]);g.click('.rij .n >> nth=0');sh('ei1');ok(g.input_value('#g')=='1','ei standaard 1 stuk');g.click('[aria-label=Meer]');ok(g.input_value('#g')=='2','plus 1 ei');g.click('[data-a=bewaarItem]');g.wait_for_timeout(300);ok(DB['log'][-1]['gram']==100 and '2 eieren' in g.inner_text('#app'),'2 eieren = 100 g in logboek')
+        # concept bewaard
+        DB['koppelingen'].clear();g.evaluate("localStorage.removeItem('cucina_anthropic_key')");g.reload();g.wait_for_timeout(1500);g.click('[aria-label="Diner toevoegen"]');g.click('text=Cucina');g.click('.rij:has-text("Kipcurry")');g.wait_for_timeout(200);g.fill('[data-ing="3"]','333');g.click('[data-a=andere] >> nth=0');g.fill('#q','kipfilet bereid');g.click('[data-a=kiesItem]');g.wait_for_timeout(300);g.reload();g.wait_for_timeout(1500)
+        g.click('[aria-label="Diner toevoegen"]');g.click('text=Cucina');g.click('.rij:has-text("Kipcurry")');g.wait_for_timeout(300);ok(g.input_value('[data-ing="3"]',timeout=3000)=='333' and 'Kipfilet bereid' in g.inner_text('.groep'),'keuzes bewaard na afsluiten');g.go_back();g.wait_for_timeout(200);g.go_back();g.wait_for_timeout(200)
+        # race: opslaan tijdens verversen
+        g.evaluate("laad()");g.click('[aria-label="Snacks toevoegen"]');g.click('[data-a=snel] >> nth=0');n=g.evaluate("D.log.length");g.wait_for_timeout(1200);ok(g.evaluate("D.log.length")==n,'niets kwijt bij verversen')
+        # oude zoekdienst stuk, geen functie
+        offs[0]=True;g.click('[aria-label="Snacks toevoegen"]');g.fill('#q','muesli z');g.click('[data-a=zoekOff]');g.wait_for_timeout(2500);ok('Scan de barcode' in g.inner_text('#toast'),'nette melding als zoeken niet lukt');fn[0]=True;g.click('[data-a=zoekOff]');g.wait_for_timeout(600);ok('Krokante Muesli' in g.inner_text('#uitslag'),'zoeken via Supabase-functie');g.go_back();g.wait_for_timeout(200)
+        g.set_viewport_size({'width':340,'height':700});ok(g.evaluate("document.documentElement.scrollWidth<=innerWidth"),'past op smal scherm')
+        print(g.evaluate("""['500 gr spaghetti','4 eieren','1 1/2 el olie','½ ui','2-3 teentjes knoflook','2 blikken tomatenblokjes à 400 g','1 blik mais (300 g)','snufje zout','1,5 l water','400 ml groentebouillon','2 grote courgettes','olijfolie','250 g spekjes'].map(t=>{const o=ontleed(t);return [o.naam,o.sleutel,standaardGram(o)].join(' / ')}).join('\\n')"""))
+        print(g.evaluate('''['150 g zachte, ongezouten boter','400 g kipfilet, in blokjes','3 grote, rijpe tomaten','zoete aardappel, geschild','verse koriander','koriander en peterselie (ter garnering)','1 bosje basilicum','100 g basilicum','basilicum en mozzarella','2 tl gerookt paprikapoeder','1 tl komijn, gemalen','snufje zout','2 tl kerriepoeder','handje peterselie, fijngehakt','gedroogde oregano','kruidenboter','1 rode peper','2 takjes tijm','200 g spinazie','scheutje melk'].map(t=>{const o=ontleed(t);return t+' => '+o.naam+(isKruid(o)||GEEN.test(norm(o.naam))?'  [telt niet mee]':'')}).join('\\n')'''))
+    else:
+        g.click('[aria-label=Instellingen]');g.set_input_files('#nevo-bestand',TMP+'/nevo.zip');g.wait_for_timeout(1500);ok(len(DB['nevo'])==1223 and DB['nevo'][0]['vezel']==2.5 and DB['nevo'][-1]['chol'] is None,'NEVO met extra waarden, leeg blijft onbekend');g.go_back();g.wait_for_timeout(300)
+        # voeding en statistieken (1.4)
+        g.set_viewport_size({'width':390,'height':844})
+        nu=datetime.date.today();dg=lambda n:(nu-datetime.timedelta(n)).isoformat()
+        def rij(n,gram=100,**k): return dict({'id':f'z{n}-{len(DB["log"])}','persoon':1,'datum':dg(n),'maaltijd':1,'naam':'Testmaaltijd','gram':gram,'kcal':200,'eiwit':10,'koolh':25,'vet':6.6667,'vezel':2,'suiker':5,'natrium':200,'chol':10,'bron':'eigen','bron_id':None,'aangemaakt':dg(n)+'T12:00:00Z'},**k)
+        DB['log'].clear();DB['maxima'][:]=[{'persoon':1,'vanaf':dg(200),'kcal':2000}]
+        for n,gr in [(1,900),(2,1100),(3,1000),(0,300),(20,800),(90,500)]: DB['log'].append(rij(n,gr))
+        DB['log'].append(rij(0,100,naam='Oude muesli',vezel=None,suiker=None,natrium=None,chol=None))
+        g.reload();g.wait_for_timeout(1800);t=g.inner_text('#voeding');print('   ',t.replace('\n',' | '))
+        ok('6 g' in t and '1,5 g' in t and '30 mg' in t,'vezels, zout en cholesterol opgeteld');ok(all(x in t for x in ['50%','30%','20%']),'percentages van de calorieën');ok('van Oude muesli' in t,'onbekende waarden gemeld')
+        g.screenshot(path='/tmp/s_voeding.png',full_page=True);g.click('[aria-label=Statistieken]');t=g.inner_text('#app')
+        ok('2.000' in t.split('kcal gemiddeld')[0] and '2 van de 3 dagen' in t,'weekgemiddelde zonder vandaag en lege dagen, precies op het maximum telt als binnen');ok(g.locator('.staaf').count()==4 and g.locator('.staaf.rd').count()==1,'staven en rood boven maximum');g.screenshot(path='/tmp/s_stat.png',full_page=True)
+        g.click('text=Maand');ok('1.900' in g.inner_text('.groot') and g.locator('.graf button').count()==30,'maand');g.click(f'[data-a=statDag][data-x="{dg(20)}"]');ok('1.600 kcal' in g.inner_text('#app'),'dag aantikken');g.screenshot(path='/tmp/s_maand.png',full_page=True)
+        for _ in range(3): g.click('[aria-label=Eerder]')
+        g.wait_for_timeout(600);ok(g.locator('.staaf').count()==1 and 'opgehaald' not in g.inner_text('#app'),'oudere periode wordt bijgeladen')
+        g.click('.graf button:has(.staaf)');g.click('text=Open dag');g.wait_for_timeout(400);ok('niet vandaag' in g.inner_text('#app') and 'Testmaaltijd' in g.inner_text('#app'),'dag openen vanuit statistieken');g.click('text=Naar vandaag')
+        g.click('[aria-label="Ontbijt toevoegen"]');g.fill('#q','halfvolle');g.click('[data-a=kiesItem]');g.click('[data-a=pasAan]');ok(g.input_value('#f-vezel')=='2,5' and g.input_value('#f-zout')=='0,25','extra waarden in formulier')
+        g.fill('#f-naam','Eigen yoghurt');g.fill('#f-vezel','');g.fill('#f-zout','0,13');g.click('[data-a=bewaarForm]');g.wait_for_timeout(300);x=DB['producten'][-1];ok(x['vezel'] is None and x['natrium']==52 and x['chol']==7,'leeg blijft onbekend, zout wordt natrium');g.click('[data-a=bewaarItem]');g.wait_for_timeout(300);ok(DB['log'][-1]['natrium']==52 and DB['log'][-1]['vezel'] is None,'extra waarden in logboek')
+        ok(g.evaluate("(()=>{const r={id:99,name:'Test',category:'',ingredients:[]},o=(c,g)=>({naam:'x',soort:'nevo',bron_id:String(c),g});const a=rekenRecept(r,[o(1,100),o(2,100)]),b=rekenRecept(r,[o(1,100),o(1000,100)]);return a.chol>7&&a.vezel>2.5&&b.chol===null&&b.vezel>0})()"),'recept met en zonder onbekende waarde')
+        ok(g.evaluate("(()=>{const v=vanOff({code:'1',product_name:'a',nutriments:{salt_100g:1,cholesterol_100g:0.02,fiber_100g:0}});return v.natrium===400&&v.chol===20&&v.vezel===0&&v.suiker===null})()"),'Open Food Facts: eenheden en onbekend')
+        for w in (390,340):
+            g.set_viewport_size({'width':w,'height':700});g.click('[aria-label=Statistieken]')
+            for k in ('Week','Maand'): g.click(f'.tabs >> text={k}');ok(g.evaluate("document.documentElement.scrollWidth<=innerWidth"),f'statistieken passen op {w} breed, {k}')
+            g.screenshot(path=f'/tmp/s_stat{w}.png',full_page=True);g.go_back();g.wait_for_timeout(200)
+        # ander apparaat heeft nog de oude NEVO-tabel
+        g.evaluate("localStorage.setItem('ct_nevo',JSON.stringify(nevo.map(({vezel,suiker,natrium,chol,...r})=>r)))");g.reload();g.wait_for_timeout(2500);ok(g.evaluate("nevo.some(n=>n.vezel!=null)"),'NEVO ververst op ander apparaat')
+        # merkproduct van voor 1.4
+        g.evaluate("localStorage.removeItem('ct_aangevuld')");DB['producten'].append({'id':'8710400000001','barcode':'8710400000001','naam':'Krokante Muesli','merk':'AH','kcal':415,'eiwit':9,'koolh':65,'vet':12,**{k:None for k in X},'portie':None,'herkomst':'off'});n=len(DB['log']);g.reload();g.wait_for_timeout(3000);ok(DB['producten'][-1]['vezel']==8 and DB['producten'][-1]['kcal']==415 and len(DB['log'])==n,'oud merkproduct aangevuld, logboek gelijk')
+        # app al bijgewerkt, SQL van 1.4 nog niet uitgevoerd
+        geen14[0]=True
+        for l in DB.values():
+            for x in l:
+                for k in X: x.pop(k,None)
+        g.evaluate("localStorage.removeItem('ct_nevo')");g.reload();g.wait_for_timeout(2500);n=len(DB['log']);g.click('[aria-label="Snacks toevoegen"]');g.fill('#q','halfvolle');g.click('[data-a=snel] >> nth=0');g.wait_for_timeout(600)
+        ok(len(DB['log'])==n+1 and 'vezel' not in DB['log'][-1] and g.evaluate('wachtrij.length')==0,'zonder SQL gaat er niets verloren');ok('calotel-1.4.sql' in g.inner_text('#voeding'),'melding dat de SQL nog moet')
+        g.click('[aria-label=Instellingen]');g.set_input_files('#nevo-bestand',TMP+'/nevo.zip');g.wait_for_timeout(1500);ok('calotel-1.4.sql' in g.inner_text('#toast'),'NEVO inladen zonder SQL geeft duidelijke melding');g.go_back();g.wait_for_timeout(200)
+    ok(not errs,'geen paginafouten '+str(errs));b.close()
