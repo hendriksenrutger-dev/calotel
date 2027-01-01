@@ -32,11 +32,14 @@ Eigen app om calorieën te tellen, voor twee personen in één huishouden. Commu
 - Komma in een ingrediënt: `ontleed` pakt het eerste deel met een echt productwoord, dus "zachte, ongezouten boter" wordt "ongezouten boter".
 - Standaardgewichten (`PER_STUK`, `PER_EENHEID`, `OPNAME`) zijn schattingen.
 - Wisselen van persoon staat alleen bij Instellingen, bewust niet op het dagscherm. De keuze blijft op het apparaat bewaard.
+- Stuks: `STUKS` kent het gewicht van een ei, banaan, sneetje brood enzovoort (schattingen). Die producten toon en vul je standaard per stuk. Het logboek bewaart altijd grammen. `leesbaar` maakt NEVO-namen alleen voor de weergave leesbaar.
+- Keuzes bij de ingrediënten van een recept worden meteen bewaard (`keuzeVast`, `ct_concept`), zodat niemand opnieuw hoeft te beginnen.
+- De pijltjes naast de week bladeren alleen. De gekozen dag verandert pas als je op een dag tikt. Een andere dag dan vandaag krijgt een duidelijke melding.
 - Maximum per dag: zelf ingevuld, geldt vanaf de dag van wijzigen. Sport telt niet mee.
 
 ## Bronnen
 - NEVO (RIVM): waarden ongewijzigd gebruiken, met bron en versie in beeld. De eigenaar laadt het bestand in via Instellingen.
-- Open Food Facts: barcode via `/api/v2/product`, zoeken op naam alleen na een tik op de knop, niet tijdens het typen.
+- Open Food Facts: barcode via `/api/v2/product`, zoeken op naam alleen na een tik op de knop, niet tijdens het typen. Zoeken loopt via de Edge Function `calotel-zoek`, omdat de oude zoekdienst vaak 503 geeft en de nieuwe geen browser toelaat.
 
 ## Stijl
 - Indeling en letters van Boodschappen, donkerblauw `#1A3A5C` van Cucina als hoofdkleur, oranje `#E8642A` als accent op het openingsscherm, bruin `#8A4B1E` voor gerechten uit Cucina, rood boven het maximum.
@@ -46,7 +49,7 @@ Eigen app om calorieën te tellen, voor twee personen in één huishouden. Commu
 - Inloggen, opslaan, het echte NEVO-bestand (csv) en een recept uit Cucina werken.
 
 ## Nog te controleren
-- Camera op de telefoons en zoeken op naam in Open Food Facts.
+- De Edge Function `calotel-zoek` met de echte zoekdienst.
 
 ## Bewust niet in versie 1
 Weekoverzicht, sport, community, meldingen, allergenen.
