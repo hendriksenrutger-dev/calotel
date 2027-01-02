@@ -44,7 +44,7 @@ Eigen app om calorieën te tellen, voor twee personen in één huishouden. Commu
 - Statistieken: week is 7 dagen, maand is 30 dagen. Vandaag en dagen zonder invoer tellen niet mee in het gemiddelde.
 - Zonder de SQL van 1.4 blijft de app werken en slaat hij de extra waarden over.
 - Inspreken (`Spraak`, microfoon naast elke maaltijd): de browser maakt er tekst van, de app zoekt zelf de producten, zonder AI. Wat duidelijk is, komt meteen in het logboek met "Ongedaan maken". Bij twijfel vraagt de app het (`spraakKies`), nooit gokken. Eigen en eerder gegeten producten gaan voor. Gewichten in `SPREEK_GRAM` zijn schattingen. Gerechten uit Cucina doen niet mee, want die weeg je per bord.
-- Kopiëren van een eerdere dag (`V.kopie`): je kiest zelf welke producten, eerst is niets aangevinkt. Eén product bij een lege maaltijd gaat meteen. De knop blijft staan tot alles van die dag er al staat.
+- Kopiëren van een eerdere dag (`V.kopie`): je kiest zelf welke producten, eerst is niets aangevinkt. Met pijltjes blader je tot 14 dagen terug, lege dagen worden overgeslagen. De keuze blijft staan over dagen heen. Altijd via de lijst, ook bij één product.
 
 ## Bronnen
 - NEVO (RIVM): waarden ongewijzigd gebruiken, met bron en versie in beeld. De eigenaar laadt het bestand in via Instellingen. Eén keer per versie is genoeg: andere apparaten halen de tabel zelf uit Supabase (`kijkNevo`). Vraag alleen om inladen als Supabase hem zelf niet heeft (`S.nevoMist`).
@@ -63,7 +63,7 @@ Eigen app om calorieën te tellen, voor twee personen in één huishouden. Commu
 - Versie 1.7: inspreken met echte spraak werkt op beide apparaten.
 
 ## Nog te controleren
-- Versie 1.8: kiezen bij kopiëren, met de echte Supabase.
+- Versie 1.9: kiezen en bladeren bij kopiëren, met de echte Supabase.
 
 ## Bewust niet gebouwd
 Voorraad bijhouden met Boodschappen (te ingewikkeld), koppeling met weegschaal (personen of keuken), verbruikte calorieën, sport, community, meldingen, allergenen.
