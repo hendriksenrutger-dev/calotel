@@ -87,6 +87,9 @@ h2+.verd{padding-top:10px}.verd{display:flex;align-items:center;gap:10px;padding
 #scan .boven button,#scan .onder button{background:rgba(255,255,255,.2)}
 #scan .onder{position:absolute;z-index:1;left:22px;right:22px;bottom:calc(28px + env(safe-area-inset-bottom,0px));display:flex;gap:8px}
 #scan .onder input{flex:1;min-width:0;height:52px;border:0;border-radius:16px;padding:0 16px;color:var(--inkt);background:#fff}#scan .onder button{height:52px;padding:0 18px;border-radius:16px;font-weight:600;background:#fff;color:var(--accent)}
+.chip{display:inline-flex;align-items:center;gap:4px;background:var(--let-bg);color:var(--let);font-size:13px;font-weight:600;border-radius:999px;padding:4px 10px;white-space:nowrap}.chip svg{width:14px;height:14px}.chip.g{background:#E1F2EB;color:#176B50}.chip.u{background:var(--lijn);color:var(--zacht)}
+.rapb{display:block;width:100%;padding:14px 16px;text-align:left}.rapb+.rapb{border-top:1px solid var(--lijn)}.rapb b{font-weight:600;margin-right:4px}.rapas{display:block;position:relative;height:8px;border-radius:4px;background:#E4DFD4;margin:12px 0 8px}.rapas i{position:absolute;top:0;height:8px;border-radius:4px;background:#A9D8C5}.rapas u{position:absolute;top:-3px;width:14px;height:14px;margin-left:-7px;border-radius:50%;background:var(--accent);border:2px solid #fff}
+.rapst{display:block;height:6px;border-radius:3px;background:var(--accent);margin:6px 0 4px}.rapm{display:flex;gap:10px;position:relative;margin-top:12px}.rapm>div{flex:1;max-width:60px;text-align:center}.rapm .staaf{position:absolute;bottom:0}.rapm .eerder{background:#9DB2C9}.rapm em{position:absolute;left:0;right:0;font-style:normal;font-weight:600;font-size:12px}.rapm .dg{display:block;height:20px}.rapm s{position:absolute;left:0;right:0;border-top:2px dashed var(--let)}
 #spraak{position:fixed;inset:0;z-index:40;background:rgba(28,27,25,.45);display:flex;align-items:flex-end;justify-content:center}
 #spraak .vel{width:100%;max-width:560px;background:var(--grond);border-radius:24px 24px 0 0;padding:24px 22px calc(28px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:14px;text-align:center}
 #spraak .mic{width:72px;height:72px;border-radius:50%;background:var(--accent);color:#fff;display:flex;align-items:center;justify-content:center;margin:0 auto;animation:puls 1.4s infinite}#spraak .tekst{font-size:19px;min-height:54px;overflow-wrap:anywhere}
@@ -124,7 +127,7 @@ h2+.verd{padding-top:10px}.verd{display:flex;align-items:center;gap:10px;padding
 <script>
 'use strict';
 /* ============ INSTELLINGEN ============ */
-const VERSIE = '1.9';
+const VERSIE = '2.0';
 const SB_URL = 'https://kegpsbtlfnqxrwiaeovc.supabase.co';
 const SB_KEY = 'sb_publishable_4afcXICjvnZHcjxruVoMRA_PKFBp1hp';     // openbare sleutel, zelfde als Cucina en Boodschappen
 const SESSION_KEY = 'cucina_session';                                // gedeelde inlog met Cucina
@@ -137,8 +140,8 @@ const PK = { [T.log]: ['id'], [T.prod]: ['id'], [T.max]: ['persoon', 'vanaf'], [
 const LIJST = { [T.log]: 'log', [T.prod]: 'prod', [T.max]: 'max', [T.kop]: 'kop', [T.rec]: 'rec', [T.pers]: 'pers' };
 
 // Extra waarden per 100 g. null = onbekend, dat is iets anders dan 0. Natrium staat in mg opgeslagen en wordt als zout getoond (natrium x 2,5).
-const EXTRA = ['vezel', 'suiker', 'natrium', 'chol'];
-const EXTRA_TOON = { vezel: ['Vezels', n => komma(n) + ' g'], suiker: ['Suikers', n => komma(n) + ' g'], natrium: ['Zout', n => komma(n / 400) + ' g'], chol: ['Cholesterol', n => toon(n) + ' mg'] };
+const EXTRA = ['verzadigd', 'vezel', 'suiker', 'natrium', 'chol'];
+const EXTRA_TOON = { verzadigd: ['Verzadigd vet', n => komma(n) + ' g'], vezel: ['Vezels', n => komma(n) + ' g'], suiker: ['Suikers', n => komma(n) + ' g'], natrium: ['Zout', n => komma(n / 400) + ' g'], chol: ['Cholesterol', n => toon(n) + ' mg'] };
 const MACRO = [['koolh', 'Koolhydraten', 4, '#2E6DA4'], ['vet', 'Vet', 9, '#E8642A'], ['eiwit', 'Eiwit', 4, '#1F9E78']];      // kcal per gram en kleur
 
 /* ============ HULPJES ============ */
@@ -148,6 +151,7 @@ const uuid = () => crypto.randomUUID();
 const norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim();
 const getal = t => { const n = parseFloat(String(t ?? '').replace(',', '.')); return isFinite(n) && n >= 0 ? n : 0; };
 const ofNull = v => v == null || v === '' || !isFinite(v) ? null : +v;
+const leegVullen = (x, b) => Object.fromEntries(EXTRA.map(k => [k, x[k] == null ? ofNull(b[k]) : x[k]]));      // alleen wat onbekend is
 const extras = x => Object.fromEntries(EXTRA.map(k => [k, ofNull(x[k])]));
 const opsom = l => l.length < 2 ? l.join('') : l.slice(0, -1).join(', ') + ' en ' + l.at(-1);
 const rond = (n, d = 0) => { const f = 10 ** d; return Math.round(n * f) / f; };
@@ -224,7 +228,7 @@ async function haalAlles(pad) {                                       // Supabas
 let D = Object.assign({ log: [], prod: [], max: [], kop: [], rec: [], pers: [], recepten: [] }, lees('ct_data', {}));
 let nevo = lees('ct_nevo', []);
 let wachtrij = lees('ct_wachtrij', []);
-const bewaar = () => { schrijf('ct_wachtrij', wachtrij); schrijf('ct_data', D); };
+const bewaar = () => { schrijf('ct_wachtrij', wachtrij); schrijf('ct_data', { ...D, log: D.log.filter(x => x.datum >= plusDagen(vandaag(), -DAGEN_TERUG)) }); };      // oudere dagen komen uit Supabase, anders raakt de opslag vol
 const zelfde = (t, a, b) => PK[t].every(k => String(a[k]) === String(b[k]));
 function pasToe(op) {
   if (op.waar) { D[LIJST[op.t]] = D[LIJST[op.t]].map(x => Object.keys(op.waar).every(k => String(x[k]) === String(op.waar[k])) ? { ...x, ...op.rij } : x); return; }
@@ -246,7 +250,7 @@ async function verwerk() {
         else await api('POST', op.t + '?on_conflict=' + PK[op.t].join(','), op.rij, 'resolution=merge-duplicates,return=minimal');
       } catch (e) {
         if (!e.status || e.status === 401 || e.status === 408 || e.status === 429 || e.status >= 500) break;       // later opnieuw
-        if (e.status === 400 && /PGRST204/.test(e.message) && EXTRA.some(k => k in op.rij)) { EXTRA.forEach(k => delete op.rij[k]); S.geenExtra = true; continue; }      // SQL van 1.4 nog niet uitgevoerd: zonder de extra waarden opslaan
+        if (e.status === 400 && /PGRST204/.test(e.message) && EXTRA.some(k => k in op.rij)) { ('verzadigd' in op.rij ? ['verzadigd'] : EXTRA).forEach(k => delete op.rij[k]); S.geenExtra = true; continue; }      // SQL van 2.0 nog niet uitgevoerd: eerst zonder verzadigd vet opslaan, lukt dat niet dan zonder alle extra waarden
         if (e.status === 404) { S.geenTabellen = true; break; }                                                 // SQL nog niet uitgevoerd
         console.warn('Geweigerd', op, e.message); toast('Een wijziging kon niet worden opgeslagen');
       }
@@ -265,7 +269,7 @@ async function laad() {
       haalAlles(T.kop + '?select=*&order=sleutel'), haalAlles(T.rec + '?select=*&order=recept_id'), api('GET', T.pers + '?select=*&order=id')]);
     if (nr !== laadNr) return;                                       // er loopt al een nieuwere verversing
     Object.assign(D, { log, prod, max, kop, rec, pers }); dataVanaf = van;
-    const eerste = log[0] || prod[0]; if (eerste) S.geenExtra = !('vezel' in eerste);
+    const eerste = log[0] || prod[0]; if (eerste) S.geenExtra = !('verzadigd' in eerste);
     // Wat tijdens het ophalen is opgeslagen, kan in dit antwoord nog ontbreken: opnieuw toepassen
     klaarOps.filter(k => k.tijd >= start).forEach(k => pasToe(k.op)); wachtrij.forEach(pasToe);
     S.geenTabellen = false; bewaar(); hertekenRustig();
@@ -277,29 +281,29 @@ async function laad() {
 // De tabel staat in Supabase, voor alle apparaten. S.nevoMist pas zetten als de server hem zelf ook niet (compleet) heeft: alleen dan moet iemand hem inladen.
 async function kijkNevo() {
   if (nevo.length && !nevoOud()) return;
-  try { if (!nevo.length || (await api('GET', T.nevo + '?select=code&vezel=not.is.null&limit=1')).length) await laadNevo(); S.nevoMist = !nevo.length || nevoOud(); }
+  try { if (!nevo.length || (await api('GET', T.nevo + '?select=code&verzadigd=not.is.null&limit=1')).length) await laadNevo(); S.nevoMist = !nevo.length || nevoOud(); }
   catch (e) { S.nevoMist = e.status === 400 || e.status === 404; }        // kolommen of tabel bestaan nog niet; geen internet zegt niets
   tekenNevo(); hertekenRustig();
 }
-const nevoOud = () => nevo.length > 0 && !nevo.some(n => n.vezel != null);
-// Merkproducten van voor versie 1.4 missen de extra waarden: rustig op de achtergrond ophalen, elk product één keer. Het logboek verandert niet.
+const nevoOud = () => nevo.length > 0 && !nevo.some(n => n.verzadigd != null);
+// Merkproducten van voor versie 2.0 missen verzadigd vet en soms meer: rustig op de achtergrond ophalen, elk product één keer. Het logboek verandert niet.
 let vultAan = false;
 async function vulAan() {
   if (vultAan || S.geenExtra || wachtrij.length) return; vultAan = true;
   try {
-    const gehad = new Set(lees('ct_aangevuld', []));
-    for (const p of D.prod.filter(p => p.herkomst === 'off' && 'vezel' in p && !gehad.has(p.id) && EXTRA.every(k => p[k] == null)).slice(0, 20)) {
+    const gehad = new Set(lees('ct_aangevuld2', []));
+    for (const p of D.prod.filter(p => p.herkomst === 'off' && 'verzadigd' in p && !gehad.has(p.id) && p.verzadigd == null).slice(0, 20)) {
       const r = await offHaal('https://world.openfoodfacts.org/api/v2/product/' + encodeURIComponent(p.id) + '.json?fields=' + OFF_VELDEN), x = r && r.product && extras(vanOff({ ...r.product, code: p.id }));
       const nu = D.prod.find(q => q.id === p.id);                      // kan intussen zelf aangepast zijn
-      if (x && nu && nu.herkomst === 'off' && EXTRA.some(k => x[k] != null)) zet(T.prod, { ...nu, ...x });
-      gehad.add(p.id); schrijf('ct_aangevuld', [...gehad]); await new Promise(k => setTimeout(k, 1000));
+      if (x && nu && nu.herkomst === 'off' && EXTRA.some(k => nu[k] == null && x[k] != null)) zet(T.prod, { ...nu, ...leegVullen(nu, x) });
+      gehad.add(p.id); schrijf('ct_aangevuld2', [...gehad]); await new Promise(k => setTimeout(k, 1000));
     }
   } catch {} finally { vultAan = false; }
 }
 const lijstVan = v => { if (typeof v === 'string') try { v = JSON.parse(v); } catch { v = []; } return Array.isArray(v) ? v.map(String) : []; };
 async function laadNevo() { nevo = await haalAlles(T.nevo + '?select=*&order=code'); nevoIdx = null; schrijf('ct_nevo', nevo); }
 // Alleen het dagscherm verversen: nooit een scherm waarin iemand aan het typen is
-function hertekenRustig() { const s = scherm(); if (s === 'dag' || s === 'wie' || s === 'stat' || (s === 'voegtoe' && S.tab === 'cucina')) render(); }
+function hertekenRustig() { const s = scherm(); if (s === 'dag' || s === 'wie' || s === 'stat' || s === 'rapport' || s === 'rapportPunt' || (s === 'voegtoe' && S.tab === 'cucina')) render(); }
 
 /* ============ TOESTAND EN NAVIGATIE ============ */
 const S = { persoon: lees('ct_persoon', null), dag: vandaag(), maaltijd: 0, tab: 'zoek', q: '', item: null, login: !leesSessie() };
@@ -326,8 +330,16 @@ function laatsteGram(x) { const e = D.log.filter(l => l.persoon === S.persoon &&
 const alsItem = (p, bron) => ({ naam: (bron === 'nevo' ? leesbaar(p.naam) : p.naam) + (p.merk && !norm(p.naam).includes(norm(p.merk)) ? ' (' + p.merk + ')' : ''), kcal: +p.kcal, eiwit: +p.eiwit || 0, koolh: +p.koolh || 0, vet: +p.vet || 0, ...extras(p), portie: p.portie, bron, bron_id: String(bron === 'nevo' ? p.code : p.id) });
 function regel(item, persoon, gram) { return { id: uuid(), persoon, datum: S.dag, maaltijd: S.maaltijd, naam: item.naam, gram: rond(gram, 1), kcal: item.kcal, eiwit: item.eiwit, koolh: item.koolh, vet: item.vet, ...extras(item), bron: item.bron, bron_id: item.bron_id || null, aangemaakt: new Date().toISOString() }; }
 // Telt een lijst uit het logboek op. Bij de extra waarden ook van welke producten ze onbekend zijn.
+// Oude regels missen soms een waarde die de bron nu wel heeft (verzadigd vet). Is het nog hetzelfde product, dan gebruiken we die. Het logboek zelf verandert niet.
+let bronnen = null, bronVan = [];
+function vulRegel(x) {
+  if ((x.bron !== 'nevo' && x.bron !== 'product') || EXTRA.every(k => x[k] != null)) return x;
+  if (!bronnen || bronVan[0] !== nevo || bronVan[1] !== D.prod) { bronVan = [nevo, D.prod]; bronnen = new Map(nevo.map(n => ['nevo:' + n.code, n])); }
+  const b = x.bron === 'nevo' ? bronnen.get('nevo:' + x.bron_id) : D.prod.find(p => p.id === x.bron_id);
+  return b && ['kcal', 'eiwit', 'koolh', 'vet'].every(k => (+b[k] || 0) === (+x[k] || 0)) ? { ...x, ...leegVullen(x, b) } : x;
+}
 function telOp(l) {
-  const t = {}; ['kcal', ...MACRO.map(m => m[0])].forEach(k => t[k] = som(l, k));
+  l = l.map(vulRegel); const t = {}; ['kcal', ...MACRO.map(m => m[0])].forEach(k => t[k] = som(l, k));
   t.mist = {}; EXTRA.forEach(k => { const w = l.filter(x => x[k] != null); t[k] = w.length ? som(w, k) : null; t.mist[k] = [...new Set(l.filter(x => x[k] == null).map(x => x.naam))]; });
   return t;
 }
@@ -343,6 +355,45 @@ function periode() {                                                   // week =
   const vol = dagen.filter(x => !x.leeg && !x.nu), gem = { mist: {} };    // vandaag is nog niet af, dagen zonder invoer zeggen niets
   ['kcal', ...MACRO.map(m => m[0]), ...EXTRA].forEach(k => { const w = vol.filter(x => x.t[k] != null); gem[k] = w.length ? w.reduce((a, x) => a + x.t[k], 0) / w.length : null; });
   return { n, eind, dagen, vol, gem, deels: vol.some(x => EXTRA.some(k => x.t.mist[k].length)) };
+}
+/* Maandrapport. Grenzen voor gezonde volwassenen: zout (Voedingscentrum), vet 20-40% en verzadigd vet 10% (Gezondheidsraad, juli 2026), vezels 30 g (eigen keuze).
+   Zonder min of max geen oordeel: voor koolhydraten en cholesterol bestaat geen grens (meer), suiker gaat over toegevoegde suiker en eiwit hangt af van je gewicht. */
+const RAP = {
+  natrium: { n: 'Zout', e: ' g', max: 6, as: 10, norm: 'Hoogstens 6 g' },
+  verzadigd: { n: 'Verzadigd vet', e: '%', f: 9, max: 10, as: 20, norm: 'Hoogstens 10% van je calorieën' },
+  vezel: { n: 'Vezels', e: ' g', min: 30, as: 45, norm: 'Minstens 30 g' },
+  vet: { n: 'Vet', e: '%', f: 9, min: 20, max: 40, as: 60, norm: '20 tot 40% van je calorieën' },
+  koolh: { n: 'Koolhydraten', e: '%', f: 4, uitleg: 'Geen vaste grens. Kies liefst volkoren, peulvruchten en fruit.' },
+  eiwit: { n: 'Eiwit', e: ' g', uitleg: 'Je hebt ongeveer 0,83 g per kilo lichaamsgewicht nodig.' },
+  suiker: { n: 'Suikers', e: ' g', uitleg: 'Ook uit fruit en melk, daarom geen oordeel.' },
+  chol: { n: 'Cholesterol', e: ' mg', uitleg: 'Geen vaste grens. Let vooral op verzadigd vet.' } };
+const RAP_DAGEN = 10, RAP_BEKEND = .9;                                  // pas een oordeel vanaf 10 dagen, en als van 90% van de calorieën de waarde bekend is
+const maandPlus = (m, n) => { const d = new Date(Date.UTC(+m.slice(0, 4), +m.slice(5) - 1 + n, 1)); return d.toISOString().slice(0, 7); };
+const maandNaam = (m, o = { month: 'long' }) => dagNaam(m + '-01', o);
+// Waarde zoals hij in het rapport staat: percentage van de calorieën, of gram (zout: natrium x 2,5)
+function rapWaarde(k, t) { if (t[k] == null) return null; const e = MACRO.reduce((a, [q, , f]) => a + (t[q] || 0) * f, 0); return RAP[k].f ? e ? t[k] * RAP[k].f / e * 100 : null : k === 'natrium' ? t[k] / 400 : t[k]; }
+const rapAf = v => v >= 10 ? Math.round(v) : rond(v, 1), rapToon = (k, v) => (v >= 1000 ? toon(v) : komma(rapAf(v))) + RAP[k].e;
+const rapBinnen = (k, v) => { const a = rapAf(v); return RAP[k].max != null && a > RAP[k].max ? 'hoog' : RAP[k].min != null && a < RAP[k].min ? 'laag' : 'goed'; };
+function maandCijfers(m) {
+  const nu = vandaag(), eind = plusDagen(maandPlus(m, 1) + '-01', -1), per = new Map();
+  for (const x of D.log) if (x.persoon === S.persoon && x.datum.startsWith(m) && x.datum < nu) per.set(x.datum, [...(per.get(x.datum) || []), vulRegel(x)]);      // vandaag is nog niet af
+  const dagen = [...per].map(([d, l]) => ({ d, l, t: telOp(l), mx: maximum(S.persoon, d) })), n = dagen.length, rijen = dagen.flatMap(x => x.l), kcal = som(rijen, 'kcal'), t = {}, bekend = {};
+  ['kcal', ...MACRO.map(q => q[0]), ...EXTRA].forEach(k => { const w = rijen.filter(x => x[k] != null); t[k] = n && w.length ? som(w, k) / n : null; bekend[k] = kcal ? som(w, 'kcal') / kcal : 0; });
+  const voorbij = eind < nu ? +eind.slice(8) : m === nu.slice(0, 7) ? +nu.slice(8) - 1 : 0;
+  return { m, n, voorbij, dagen, rijen, t, bekend };
+}
+// goed, hoog, laag, onzeker (te veel onbekend) of null (geen oordeel). Wat al te hoog is, blijft te hoog: onbekend kan er alleen iets bij doen.
+function oordeel(k, c) {
+  const v = rapWaarde(k, c.t); if ((RAP[k].min == null && RAP[k].max == null) || c.n < RAP_DAGEN) return null; if (v == null) return 'onzeker';
+  const o = rapBinnen(k, v); if (c.bekend[k] >= RAP_BEKEND) return o; return k === 'vet' || o === 'hoog' || (o === 'goed' && RAP[k].max == null) ? o : 'onzeker';
+}
+function beter(k, c, v) {                                              // dichter bij de grens dan vorige maand, met minstens 3% verschil
+  if (c.n < RAP_DAGEN || v.n < RAP_DAGEN || c.bekend[k] < RAP_BEKEND || v.bekend[k] < RAP_BEKEND) return false;
+  const a = rapWaarde(k, c.t), b = rapWaarde(k, v.t), o = oordeel(k, c); return o === 'hoog' ? a < b * .97 : o === 'laag' ? a > b * 1.03 : false;
+}
+function bijdragen(k, c) {
+  const m = new Map(); let tot = 0; c.rijen.forEach(x => { if (x[k] == null) return; const g = deel(x, k), s = bronSleutel(x), o = m.get(s) || { g: 0 }; m.set(s, { g: o.g + g, naam: x.naam }); tot += g; });
+  return tot > 0 ? [...m.values()].sort((a, b) => b.g - a.g).slice(0, 5).map(x => ({ naam: x.naam, p: Math.round(x.g / tot * 100) })).filter(x => x.p > 0) : [];
 }
 function vaak() {
   const m = new Map();
@@ -404,7 +455,7 @@ function netNaam(naam) {
 function vanOff(p) {
   const n = p.nutriments || {}, g = k => n[k] == null || n[k] === '' ? null : getal(n[k]);
   let kcal = g('energy-kcal_100g'); if (kcal == null && g('energy_100g') != null) kcal = g('energy_100g') / 4.184;
-  return { id: String(p.code), barcode: String(p.code), naam: netNaam(p.product_name_nl || p.product_name), merk: String(p.brands || '').split(',')[0].trim(), kcal: kcal == null ? null : rond(kcal), eiwit: g('proteins_100g'), koolh: g('carbohydrates_100g'), vet: g('fat_100g'), vezel: g('fiber_100g'), suiker: g('sugars_100g'), natrium: g('sodium_100g') != null ? rond(g('sodium_100g') * 1000, 1) : g('salt_100g') != null ? rond(g('salt_100g') * 400, 1) : null, chol: g('cholesterol_100g') != null ? rond(g('cholesterol_100g') * 1000, 1) : null, portie: getal(p.serving_quantity) || null, herkomst: 'off' };
+  return { id: String(p.code), barcode: String(p.code), naam: netNaam(p.product_name_nl || p.product_name), merk: String(p.brands || '').split(',')[0].trim(), kcal: kcal == null ? null : rond(kcal), eiwit: g('proteins_100g'), koolh: g('carbohydrates_100g'), vet: g('fat_100g'), verzadigd: g('saturated-fat_100g'), vezel: g('fiber_100g'), suiker: g('sugars_100g'), natrium: g('sodium_100g') != null ? rond(g('sodium_100g') * 1000, 1) : g('salt_100g') != null ? rond(g('salt_100g') * 400, 1) : null, chol: g('cholesterol_100g') != null ? rond(g('cholesterol_100g') * 1000, 1) : null, portie: getal(p.serving_quantity) || null, herkomst: 'off' };
 }
 const compleet = p => p.naam && [p.kcal, p.eiwit, p.koolh, p.vet].every(v => v != null);
 // Klopt de energie ongeveer met eiwit, koolhydraten en vet? (ruime marge voor vezels en alcohol)
@@ -569,7 +620,7 @@ const klaar = l => l.length > 0 && l.every(o => o.soort && (o.soort === 'geen' |
 function standaardVerlies(r) { const c = norm(r.category), n = norm(r.name); return /salade|nagerecht|brood/.test(c + ' ' + n) ? 0 : /stoof|sudder|ragout|bolognese|lasagne|oven/.test(n) ? 20 : /soep/.test(c + n) ? 5 : 10; }
 const verlies = r => { const x = D.rec.find(q => q.recept_id === String(r.id)); return x ? +x.verlies : standaardVerlies(r); };
 function rekenRecept(r, l = ingredienten(r)) {
-  const t = { kcal: 0, eiwit: 0, koolh: 0, vet: 0, vezel: 0, suiker: 0, natrium: 0, chol: 0 }; let nat = 0, droog = 0;
+  const t = { kcal: 0, eiwit: 0, koolh: 0, vet: 0, verzadigd: 0, vezel: 0, suiker: 0, natrium: 0, chol: 0 }; let nat = 0, droog = 0;
   const vocht = l.filter(o => o.soort === 'water').reduce((a, o) => a + (o.g || 0), 0);
   // Pasta en rijst nemen kookwater op dat niet in het recept staat. In soep, risotto en lasagne komt dat vocht uit het gerecht zelf.
   const zelf = vocht >= 200 || /soep|risotto|paella|lasagne|cannelloni/.test(norm(r.name + ' ' + r.category));
@@ -657,7 +708,7 @@ async function rijenUit(buf) {
 function kolommen(rijen) {
   for (let i = 0; i < Math.min(rijen.length, 10); i++) {
     const h = rijen[i].map(x => String(x).trim()), f = r => h.findIndex(x => r.test(x));
-    const k = { code: f(/nevo-?\s?code/i), naam: f(/voedingsmiddelnaam|dutch food name/i), synoniem: f(/synoniem|synonym/i), groep: f(/^voedingsmiddelgroep|food group/i), kcal: f(/^ENERCC\b|kcal/i), eiwit: f(/^PROT\b/i), vet: f(/^FAT\b/i), koolh: f(/^CHO\b/i), vezel: f(/^FIBT\b/i), suiker: f(/^SUGAR\b/i), natrium: f(/^NA\b/i), chol: f(/^(CHORL|CHOLE)\b/i), versie: f(/versie|version/i), hoev: f(/hoeveelheid|quantity/i) };
+    const k = { code: f(/nevo-?\s?code/i), naam: f(/voedingsmiddelnaam|dutch food name/i), synoniem: f(/synoniem|synonym/i), groep: f(/^voedingsmiddelgroep|food group/i), kcal: f(/^ENERCC\b|kcal/i), eiwit: f(/^PROT\b/i), vet: f(/^FAT\b/i), verzadigd: f(/^FASAT\b|^(verzadigde? vet|saturated f)/i), koolh: f(/^CHO\b/i), vezel: f(/^FIBT\b/i), suiker: f(/^SUGAR\b/i), natrium: f(/^NA\b/i), chol: f(/^(CHORL|CHOLE)\b/i), versie: f(/versie|version/i), hoev: f(/hoeveelheid|quantity/i) };
     if ([k.code, k.naam, k.kcal, k.eiwit, k.vet, k.koolh].every(x => x >= 0)) return { k, start: i + 1 };
   }
   return null;
@@ -674,7 +725,7 @@ async function nevoInladen(bestand) {
     for (let i = 0; i < l.length; i += 400) { S.nevoBezig = 'Opslaan: ' + toon(i) + ' van ' + toon(l.length); render(); await api('POST', T.nevo + '?on_conflict=code', l.slice(i, i + 400), 'resolution=merge-duplicates,return=minimal'); }
     const mis = EXTRA.filter(x => k[x] < 0).map(x => EXTRA_TOON[x][0].toLowerCase());
     await laadNevo(); toast(toon(nevo.length) + ' producten ingeladen' + (mis.length ? '. Niet in dit bestand: ' + opsom(mis) : ''));
-  } catch (e) { toast(/PGRST204/.test(e.message) ? 'Voer eerst calotel-1.4.sql uit in Supabase' : e instanceof NetFout ? 'Geen verbinding. Probeer het opnieuw.' : e.status ? 'Opslaan in Supabase mislukt' : e.message); console.warn(e); }
+  } catch (e) { toast(/PGRST204/.test(e.message) ? 'Voer eerst calotel-2.0.sql uit in Supabase' : e instanceof NetFout ? 'Geen verbinding. Probeer het opnieuw.' : e.status ? 'Opslaan in Supabase mislukt' : e.message); console.warn(e); }
   S.nevoBezig = null; render();
 }
 
@@ -796,7 +847,7 @@ function vraagOpties() {
 }
 
 /* ============ SCHERMEN ============ */
-const IC = { vink: '<path d="M5 12.5l4.5 4.5L19 7.5"/>', plus: '<path d="M12 5v14M5 12h14"/>', terug: '<path d="M15 5l-7 7 7 7"/>', inst: '<path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="3"/><circle cx="8" cy="17" r="3"/>', kal: '<rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M8 3v4M16 3v4"/>', rechts: '<path d="M9 5l7 7-7 7"/>', mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>', stat: '<path d="M6 20v-7M12 20V5M18 20v-10"/>' };
+const IC = { op: '<path d="M12 19V5M6 11l6-6 6 6"/>', neer: '<path d="M12 5v14M6 13l6 6 6-6"/>', vink: '<path d="M5 12.5l4.5 4.5L19 7.5"/>', plus: '<path d="M12 5v14M5 12h14"/>', terug: '<path d="M15 5l-7 7 7 7"/>', inst: '<path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="3"/><circle cx="8" cy="17" r="3"/>', kal: '<rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M8 3v4M16 3v4"/>', rechts: '<path d="M9 5l7 7-7 7"/>', mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>', stat: '<path d="M6 20v-7M12 20V5M18 20v-10"/>' };
 const ic = (n, b = 2.2) => `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${b}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[n]}</svg>`;
 const kop = t => `<div class="regel" style="justify-content:flex-start;gap:12px"><button class="icoon wit" data-a="terug" aria-label="Terug">${ic('terug')}</button><h1 style="font-size:24px;line-height:1.15;letter-spacing:0;overflow-wrap:anywhere">${esc(t)}</h1></div>`;
 const maaltijdKeuze = () => `<div><span class="label">Maaltijd</span><div class="tabs vier">${MAALTIJDEN.map((m, i) => `<button data-a="maaltijd" data-x="${i}" class="${S.maaltijd === i ? 'aan' : ''}" aria-pressed="${S.maaltijd === i}">${m}</button>`).join('')}</div></div>`;
@@ -807,12 +858,13 @@ function voeding(t) {
   const ring = p ? `<svg width="100" height="100" viewBox="0 0 112 112" aria-hidden="true">${MACRO.map(([, , , c], i) => { const L = O * p[i] / 100, s = L > 0 ? `<circle cx="56" cy="56" r="${R}" fill="none" stroke="${c}" stroke-width="20" stroke-dasharray="${Math.max(.5, L - (L < O ? 2 : 0))} ${O}" stroke-dashoffset="${-a}" transform="rotate(-90 56 56)"/>` : ''; a += L; return s; }).join('')}</svg>` : '';
   return `<div class="verd"><div class="leg">${MACRO.map(([k, n, , c], i) => `<div><i style="background:${c}"></i><span>${n}</span><b>${toon(t[k])} g</b><em>${p ? p[i] + '%' : ''}</em></div>`).join('')}</div>${ring}</div>${EXTRA.map(k => `<div class="rij laag"><span class="n">${EXTRA_TOON[k][0]}</span>${t[k] == null ? '<span class="k">onbekend</span>' : `<b>${EXTRA_TOON[k][1](t[k])}</b>`}</div>`).join('')}`;
 }
-const extraTip = () => S.geenExtra ? 'Vezels, suikers, zout en cholesterol worden nog niet bewaard. Voer eerst calotel-1.4.sql uit in Supabase.' : nevoOud() ? !S.nevoMist ? 'De NEVO-tabel wordt bijgewerkt. Daar is internet voor nodig.' : 'Laad het NEVO-bestand opnieuw in bij Instellingen. Daarna tellen vezels, suikers, zout en cholesterol mee.' : '';
+const extraTip = () => S.geenExtra ? 'Verzadigd vet wordt nog niet bewaard. Voer eerst calotel-2.0.sql uit in Supabase.' : nevoOud() ? !S.nevoMist ? 'De NEVO-tabel wordt bijgewerkt. Daar is internet voor nodig.' : 'Laad het NEVO-bestand opnieuw in bij Instellingen. Daarna telt ook verzadigd vet mee.' : '';
 function mistTekst(t) {
   const m = new Map(); EXTRA.forEach(k => { const l = t.mist[k]; if (l.length) { const s = l.length > 3 ? l.slice(0, 2).join(', ') + ' en ' + (l.length - 2) + ' andere' : opsom(l); m.set(s, [...(m.get(s) || []), EXTRA_TOON[k][0].toLowerCase()]); } });
   return m.size ? 'Onbekend en dus niet meegeteld: ' + [...m].map(([s, k]) => opsom(k) + ' van ' + s).join('; ') + '.' : '';
 }
 const voet = (...l) => { const t = l.filter(Boolean); return t.length ? `<p class="klein voet">${t.map(esc).join('<br>')}</p>` : ''; };
+const oordeelChip = o => o ? `<span class="chip ${o === 'goed' ? 'g' : o === 'onzeker' ? 'u' : ''}">${{ goed: ic('vink', 3), hoog: ic('op', 3), laag: ic('neer', 3) }[o] || ''}${{ goed: 'Goed', hoog: 'Te veel', laag: 'Te weinig', onzeker: 'Onzeker' }[o]}</span>` : '';
 function grafiek(p) {
   const top = Math.max(1, ...p.dagen.map(x => Math.max(x.t.kcal, x.mx || 0))) * 1.05, H = 160, week = p.n === 7, mxs = [...new Set(p.dagen.map(x => x.mx).filter(Boolean))], k = p.dagen.find(x => x.d === S.statDag);
   return `<div class="graf ${week ? '' : 'maand'}">${p.dagen.map((x, i) => `<button data-a="statDag" data-x="${x.d}" aria-pressed="${x.d === S.statDag}" aria-label="${dagNaam(x.d, { weekday: 'long', day: 'numeric', month: 'long' })}: ${x.leeg ? 'niets ingevuld' : toon(x.t.kcal) + ' kcal' + (x.over ? ', boven je maximum' : '')}"><span class="vak" style="height:${H}px">${x.leeg ? '' : `<span class="staaf${x.over ? ' rd' : ''}${x.nu ? ' nu' : ''}" style="height:${Math.max(2, x.t.kcal / top * H)}px">${week && x.t.kcal / top * H > 24 ? toon(x.t.kcal) : ''}</span>`}${x.mx ? `<span class="mx" style="bottom:${x.mx / top * H}px"></span>` : ''}</span><span class="dg">${week ? dagNaam(x.d, { weekday: 'short' }) : (p.n - 1 - i) % 7 === 0 ? datum(x.d).getDate() : ''}</span></button>`).join('')}</div>
@@ -839,8 +891,32 @@ const V = {
     <div class="regel"><button class="icoon" data-a="statBlader" data-x="-1" aria-label="Eerder">${ic('terug')}</button><b style="font-weight:600">${p.eind === nu ? 'Afgelopen ' + p.n + ' dagen' : dagNaam(van, o) + ' t/m ' + dagNaam(p.eind, o)}</b><button class="icoon" data-a="statBlader" data-x="1" aria-label="Later" ${p.eind >= nu ? 'disabled style="opacity:.35"' : ''}>${ic('rechts')}</button></div>
     ${van < dataVanaf ? '<p class="let">Oudere dagen worden opgehaald. Daar is internet voor nodig.</p>' : ''}
     ${p.vol.length ? `<div><span class="groot">${toon(p.gem.kcal)}</span> <span style="font-weight:500">kcal gemiddeld per dag</span><p class="klein" style="margin-top:6px">${mm.length ? `${goed} van de ${mm.length} ${mm.length === 1 ? 'dag' : 'dagen'} binnen je maximum. ` : `Over ${p.vol.length} ${p.vol.length === 1 ? 'dag' : 'dagen'}. `}${heeftNu ? 'Vandaag telt nog niet mee. ' : ''}${p.vol.length < p.n - (p.dagen.some(x => x.nu) ? 1 : 0) ? 'Dagen zonder invoer ook niet.' : ''}</p></div>` : '<p class="zacht">Nog geen gemiddelde: in deze periode is geen hele dag ingevuld. Vandaag telt pas morgen mee.</p>'}
+    <button class="tweede" data-a="rapport">Maandrapport bekijken</button>
     <section class="groep" style="padding:16px"><h2>Calorieën per dag</h2>${grafiek(p)}</section>
-    ${p.vol.length ? `<section class="groep"><h2 style="padding:16px 16px 4px">Gemiddeld per dag</h2>${voeding(p.gem)}${voet(extraTip(), p.deels && 'Niet van alles wat je at zijn vezels, suikers, zout en cholesterol bekend. De echte gemiddelden kunnen hoger zijn.')}</section>` : ''}`;
+    ${p.vol.length ? `<section class="groep"><h2 style="padding:16px 16px 4px">Gemiddeld per dag</h2>${voeding(p.gem)}${voet(extraTip(), p.deels && 'Niet van alles wat je at zijn verzadigd vet, vezels, suikers, zout en cholesterol bekend. De echte gemiddelden kunnen hoger zijn.')}</section>` : ''}`;
+  },
+  rapport() {
+    const m = S.rapport, c = maandCijfers(m), v = maandCijfers(maandPlus(m, -1)), nu = vandaag().slice(0, 7), mm = c.dagen.filter(x => x.mx), goedMx = mm.filter(x => Math.round(x.t.kcal) <= Math.round(x.mx)).length;
+    const keys = Object.keys(RAP), met = keys.filter(k => RAP[k].max != null || RAP[k].min != null), o = Object.fromEntries(met.map(k => [k, oordeel(k, c)])), is = w => met.filter(k => o[k] === w), kl = l => opsom(l.map(k => RAP[k].n.toLowerCase())), vm = maandNaam(v.m, { month: 'short' }).replace('.', '');
+    const bt = met.filter(k => beter(k, c, v)), zin = [is('hoog').length && 'Let op ' + kl(is('hoog')) + ': dat is te veel.', is('laag').length && 'Eet meer ' + kl(is('laag')) + '.', bt.length && 'Wel al beter dan in ' + maandNaam(v.m) + ': ' + kl(bt) + '.', !is('hoog').length && !is('laag').length && is('goed').length && 'Wat ik kan beoordelen, zit binnen de richtlijn.', is('onzeker').length && 'Nog niet te beoordelen: ' + kl(is('onzeker')) + '.'].filter(Boolean).join(' ');
+    return `${kop('Maandrapport')}<div class="regel"><button class="icoon" data-a="rapMaand" data-x="-1" aria-label="Vorige maand">${ic('terug')}</button><b style="font-weight:600" aria-live="polite">${hoofdletter(maandNaam(m, { month: 'long', year: 'numeric' }))}</b><button class="icoon" data-a="rapMaand" data-x="1" aria-label="Volgende maand" ${m >= nu ? 'disabled style="opacity:.35"' : ''}>${ic('rechts')}</button></div>
+    ${v.m + '-01' < dataVanaf ? '<p class="let">Oudere dagen worden opgehaald. Daar is internet voor nodig.</p>' : ''}
+    ${!c.n ? `<p class="zacht">${m === nu ? 'Deze maand is er nog geen hele dag ingevuld. Vandaag telt pas morgen mee.' : 'In deze maand is niets ingevuld.'}</p>` : `
+    <section class="groep" style="padding:16px"><h2>${c.n < RAP_DAGEN ? 'Nog te weinig dagen' : is('goed').length + ' van de ' + met.length + (is('goed').length === 1 ? ' is goed' : ' zijn goed')}</h2><p style="margin-top:6px">${c.n < RAP_DAGEN ? `Vanaf ${RAP_DAGEN} ingevulde dagen zegt het rapport of iets te veel of te weinig is.` : esc(zin)}</p><p class="klein" style="margin-top:8px">${c.n} van de ${c.voorbij} dagen ingevuld${m === nu ? ', tot en met gisteren' : ''}. Gemiddeld ${toon(c.t.kcal)} kcal per dag${mm.length ? `, ${goedMx} van de ${mm.length} ${mm.length === 1 ? 'dag' : 'dagen'} binnen je maximum` : ''}.</p></section>
+    <section class="groep">${met.map(k => { const r = RAP[k], w = rapWaarde(k, c.t), b = rapWaarde(k, v.t), as = Math.max(r.as, (w || 0) * 1.1), p = x => x / as * 100; return `<button class="rapb" data-a="rapPunt" data-x="${k}"><span class="regel"><span><b>${r.n}</b> ${w == null ? 'onbekend' : rapToon(k, w)}</span>${oordeelChip(o[k])}</span><span class="rapas" aria-hidden="true"><i style="left:${p(r.min || 0)}%;width:${p(r.max == null ? as : r.max) - p(r.min || 0)}%"></i>${w == null ? '' : `<u style="left:${p(w)}%"></u>`}</span><span class="regel klein"><span>${r.norm}${o[k] === 'onzeker' && w != null ? `. Bekend van ${Math.floor(c.bekend[k] * 100)}% van wat je at` : ''}</span>${b == null || v.bekend[k] < RAP_BEKEND ? '' : `<span style="white-space:nowrap">${vm}: ${rapToon(k, b)}</span>`}</span></button>`; }).join('')}</section>
+    <section class="groep"><h2 style="padding:16px 16px 8px">Ter informatie</h2>${keys.filter(k => !met.includes(k)).map(k => { const w = rapWaarde(k, c.t); return `<button class="rij" style="border-top:1px solid var(--lijn)" data-a="rapPunt" data-x="${k}"><span class="n">${RAP[k].n}<span>${RAP[k].uitleg}</span></span><b style="font-weight:600;white-space:nowrap">${w == null ? 'onbekend' : rapToon(k, w)}</b></button>`; }).join('')}</section>
+    ${extraTip() ? `<p class="let">${extraTip()}</p>` : ''}<p class="klein">Gemiddelden per dag, zonder lege dagen. Algemene richtlijnen van de Gezondheidsraad en het Voedingscentrum voor gezonde volwassenen, geen medisch advies.</p>`}`;
+  },
+  rapportPunt() {
+    const k = S.rapPunt, r = RAP[k], c = maandCijfers(S.rapport), w = rapWaarde(k, c.t), o = oordeel(k, c), l = bijdragen(k, c), af = Math.round((1 - c.bekend[k]) * 100), zeker = c.bekend[k] >= RAP_BEKEND;
+    const dg = c.dagen.map(x => rapWaarde(k, x.t)).filter(x => x != null), ok = o && zeker ? dg.filter(x => rapBinnen(k, x) === 'goed').length : null;
+    const mnd = Array.from({ length: 6 }, (_, i) => i === 5 ? c : maandCijfers(maandPlus(S.rapport, i - 5))).filter(x => x.n >= RAP_DAGEN && x.bekend[k] >= RAP_BEKEND).map(x => ({ m: x.m, v: rapWaarde(k, x.t) }));
+    const grens = r.max != null ? r.max : r.min, top = Math.max(grens || 0, ...mnd.map(x => x.v)) * 1.05, H = 110;
+    return `${kop(r.n + ' in ' + maandNaam(S.rapport))}<div>${w == null ? '<p class="zacht">Hiervan is deze maand niets bekend.</p>' : `<span class="groot">${rapToon(k, w).replace(RAP[k].e, '')}</span> <span style="font-weight:500">${r.f ? '% van je calorieën' : r.e.trim() + ' gemiddeld per dag'}</span>`}${o ? `<div style="margin-top:10px">${oordeelChip(o)}</div>` : ''}<p class="klein" style="margin-top:10px">${r.norm ? r.norm + (r.f ? '.' : ' per dag.') : r.uitleg}${ok != null ? ` Op ${ok} van de ${dg.length} dagen zat je goed.` : ''}</p></div>
+    ${l.length ? `<section class="groep"><h2 style="padding:16px 16px 4px">Waar komt het vandaan?</h2>${l.map(x => `<div class="rij laag"><span class="n">${esc(x.naam)}<i class="rapst" style="width:${x.p / l[0].p * 100}%"></i></span><b>${x.p}%</b></div>`).join('')}</section>` : ''}
+    ${maandPlus(S.rapport, -5) + '-01' < dataVanaf ? '<p class="let">Oudere maanden worden opgehaald. Daar is internet voor nodig.</p>' : ''}
+    ${mnd.length > 1 ? `<section class="groep" style="padding:16px"><h2>Per maand</h2><div class="rapm">${mnd.map(x => `<div><span class="vak" style="height:${H + 20}px"><span class="staaf${x.m === S.rapport ? '' : ' eerder'}" style="height:${Math.max(2, x.v / top * H)}px"></span><em style="bottom:${x.v / top * H + 2}px">${komma(rapAf(x.v))}</em></span><span class="dg">${maandNaam(x.m, { month: 'short' }).replace('.', '')}</span></div>`).join('')}${grens ? `<s style="bottom:${grens / top * H + 22}px"></s>` : ''}</div><p class="klein" style="margin-top:8px">${r.f ? 'Percentage van je calorieën' : hoofdletter({ g: 'gram', mg: 'milligram' }[r.e.trim()]) + ' per dag'}.${grens ? ' Stippellijn: ' + (r.max != null ? 'hoogstens ' : 'minstens ') + grens + r.e + '.' : ''} Alleen maanden met genoeg gegevens.</p></section>` : ''}
+    ${(k === 'natrium' || af > 0) && w != null ? `<p class="let plan">${af > 0 ? `Van ${af}% van wat je at (in calorieën) is dit onbekend. Het echte getal kan dus hoger zijn. ` : ''}${k === 'natrium' ? 'Zout dat je zelf toevoegt, telt alleen mee als je het invult.' : ''}</p>` : ''}`;
   },
   login: () => `<h1 style="margin-top:50px">Calotel</h1><p class="zacht">Log in met jullie Cucina-account. Ben je al ingelogd in Cucina, open dan eerst Cucina en daarna deze app.</p>
     <form id="login" style="display:flex;flex-direction:column;gap:14px"><div><label class="label" for="l-e">E-mail</label><input class="veld" id="l-e" type="email" autocomplete="username" required></div><div><label class="label" for="l-w">Wachtwoord</label><input class="veld" id="l-w" type="password" autocomplete="current-password" required></div><button class="hoofd">Inloggen</button></form>`,
@@ -874,7 +950,7 @@ const V = {
   },
   form() {
     const f = S.form, v = (k, n, extra = 'inputmode="decimal"') => `<div><label class="label" for="f-${k}">${n}</label><input class="veld" id="f-${k}" ${extra} value="${esc(f[k] == null ? '' : typeof f[k] === 'number' ? komma(f[k]) : f[k])}"></div>`;
-    return `${kop(f.bestaat ? 'Waarden aanpassen' : 'Nieuw product')}<p class="zacht">Neem de waarden per 100 g (of 100 ml) over van het etiket.</p>${v('naam', 'Naam', 'maxlength="120"')}${v('merk', 'Merk (mag leeg)', 'maxlength="80"')}${v('kcal', 'Calorieën (kcal, niet kJ)')}${v('eiwit', 'Eiwit (g)')}${v('koolh', 'Koolhydraten (g)')}${v('vet', 'Vet (g)')}<p class="zacht">Deze drie mogen leeg blijven als ze niet op het etiket staan.</p>${v('suiker', 'Waarvan suikers (g)')}${v('vezel', 'Vezels (g)')}${v('zout', 'Zout (g)')}<button class="hoofd" data-a="bewaarForm">Product opslaan</button>`;
+    return `${kop(f.bestaat ? 'Waarden aanpassen' : 'Nieuw product')}<p class="zacht">Neem de waarden per 100 g (of 100 ml) over van het etiket.</p>${v('naam', 'Naam', 'maxlength="120"')}${v('merk', 'Merk (mag leeg)', 'maxlength="80"')}${v('kcal', 'Calorieën (kcal, niet kJ)')}${v('eiwit', 'Eiwit (g)')}${v('koolh', 'Koolhydraten (g)')}${v('vet', 'Vet (g)')}<p class="zacht">Deze vier mogen leeg blijven als ze niet op het etiket staan.</p>${v('verzadigd', 'Waarvan verzadigd vet (g)')}${v('suiker', 'Waarvan suikers (g)')}${v('vezel', 'Vezels (g)')}${v('zout', 'Zout (g)')}<button class="hoofd" data-a="bewaarForm">Product opslaan</button>`;
   },
   naam: () => `${kop('Naam aanpassen')}<div><label class="label" for="n-naam">Naam</label><input class="veld" id="n-naam" maxlength="120" value="${esc(S.naamVan.naam)}"></div><p class="zacht">${S.naamVan.merk ? 'Het merk (' + esc(S.naamVan.merk) + ') blijft erachter staan. ' : ''}De nieuwe naam komt ook in jullie logboeken, bij alles wat al is ingevuld. De voedingswaarden veranderen niet.</p><button class="hoofd" data-a="bewaarNaam">Naam opslaan</button>`,
   koppel() {
@@ -908,7 +984,7 @@ const kopieDagen = m => [...new Set(D.log.filter(x => x.persoon === S.persoon &&
 const kopieLijst = () => { const k = S.kopie, al = new Set(logVan(S.dag, S.persoon, k.m).map(bronSleutel)); return logVan(k.van, S.persoon, k.m).map(x => ({ x, al: al.has(bronSleutel(x)), aan: k.aan.has(x.id) })); };
 const kopieGekozen = () => kopieDagen(S.kopie.m).flatMap(d => logVan(d, S.persoon, S.kopie.m)).filter(x => S.kopie.aan.has(x.id));
 function kopieer(rijen) {
-  const m = rijen[0].maaltijd, l = rijen.map(e => { const b = bronItem(e.bron, e.bron_id); return b && EXTRA.every(k => e[k] == null) && +b.kcal === +e.kcal ? { ...e, ...extras(b) } : e; }).map(e => ({ ...e, id: uuid(), datum: S.dag, aangemaakt: new Date().toISOString() }));
+  const m = rijen[0].maaltijd, l = rijen.map(vulRegel).map(e => ({ ...e, id: uuid(), datum: S.dag, aangemaakt: new Date().toISOString() }));
   zet(T.log, ...l); toast(`${MAALTIJDEN[m]}: ${l.length === 1 ? l[0].naam : l.length + ' producten'} gekopieerd`, 'Ongedaan maken', () => { l.forEach(e => wis(T.log, { id: e.id })); render(); });
 }
 
@@ -939,6 +1015,9 @@ const A = {
   vraagGram() { const g = getal($('#vg').value); if (!(g > 0) || g > 5000) return toast('Vul een hoeveelheid in'); spraakVolgende(S.spraak.vragen[0].item, g); },
   vraagOver: () => spraakVolgende(),
   stat() { Object.assign(S, { statSoort: S.statSoort || 'week', statEind: vandaag(), statDag: null }); naar('stat'); A.ouder(periode().dagen[0].d); },
+  rapport() { const nu = vandaag().slice(0, 7), vm = maandPlus(nu, -1); S.rapport = D.log.some(x => x.persoon === S.persoon && x.datum.startsWith(vm)) ? vm : nu; naar('rapport'); A.ouder(maandPlus(S.rapport, -1) + '-01'); },      // eerst de laatste hele maand
+  rapMaand(x) { const m = maandPlus(S.rapport, +x); if (m > vandaag().slice(0, 7)) return; S.rapport = m; render(); A.ouder(maandPlus(m, -1) + '-01'); },
+  rapPunt(k) { S.rapPunt = k; naar('rapportPunt'); A.ouder(maandPlus(S.rapport, -5) + '-01'); },
   statSoort(x) { Object.assign(S, { statSoort: x, statDag: null }); render(); A.ouder(periode().dagen[0].d); },
   statBlader(x) { const e = plusDagen(S.statEind, +x * (S.statSoort === 'maand' ? 30 : 7)), nu = vandaag(); S.statEind = e > nu ? nu : e; S.statDag = null; render(); A.ouder(periode().dagen[0].d); },
   statDag(x) { S.statDag = x; render(); },
@@ -994,8 +1073,9 @@ const A = {
   bewaarForm() {
     const f = S.form, w = k => $('#f-' + k).value.trim(), leeg = k => w(k) === '' ? null : getal(w(k)), naam = w('naam'), kcal = getal(w('kcal'));
     if (!naam) return toast('Vul een naam in'); if (w('kcal') === '') return toast('Vul de calorieën in'); if (kcal > 950) return toast('Meer dan 950 kcal per 100 g kan niet. Is dit de waarde in kJ?');
-    const p = { id: f.id || 'eigen-' + uuid(), barcode: f.barcode || null, naam, merk: w('merk') || null, kcal: rond(kcal, 1), eiwit: getal(w('eiwit')), koolh: getal(w('koolh')), vet: getal(w('vet')), suiker: leeg('suiker'), vezel: leeg('vezel'), natrium: w('zout') === '' ? null : rond(getal(w('zout')) * 400, 1), chol: ofNull(f.chol), portie: f.portie || null, herkomst: 'eigen' };
+    const p = { id: f.id || 'eigen-' + uuid(), barcode: f.barcode || null, naam, merk: w('merk') || null, kcal: rond(kcal, 1), eiwit: getal(w('eiwit')), koolh: getal(w('koolh')), vet: getal(w('vet')), verzadigd: leeg('verzadigd'), suiker: leeg('suiker'), vezel: leeg('vezel'), natrium: w('zout') === '' ? null : rond(getal(w('zout')) * 400, 1), chol: ofNull(f.chol), portie: f.portie || null, herkomst: 'eigen' };
     if (p.eiwit + p.koolh + p.vet > 105) return toast('Eiwit, koolhydraten en vet zijn samen meer dan 100 g');
+    if (p.verzadigd > p.vet + .5) return toast('Verzadigd vet kan niet meer zijn dan het vet');
     if (p.suiker > p.koolh + .5) return toast('Suikers kunnen niet meer zijn dan de koolhydraten');
     if (p.vezel > 100 || p.natrium > 40000) return toast('Controleer vezels en zout: meer dan 100 g kan niet');
     zet(T.prod, p);

@@ -2,27 +2,27 @@
 Geen echte gegevens of verbindingen. Nodig: python3, playwright, openpyxl en Chrome of Chromium.
 Draaien: python3 tests/test.py   (elke regel hoort met OK te beginnen; schermafdrukken in /tmp/s_*.png)"""
 import os,shutil,subprocess,sys,tempfile
-# Zonder argument: deel 1 (basis), 2 (voeding en statistieken) en 3 (productnamen en vooruit invullen) en 4 (kiezen bij kopiëren en inspreken) tegelijk, elk met een eigen poort en map
+# Zonder argument: deel 1 (basis), 2 (voeding en statistieken), 3 (productnamen en vooruit invullen) , 4 (kiezen bij kopiëren en inspreken) en 5 (maandrapport) tegelijk, elk met een eigen poort en map
 if len(sys.argv)<2:
-    d=[subprocess.Popen([sys.executable,'-u',__file__,n],stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True) for n in '1234']
+    d=[subprocess.Popen([sys.executable,'-u',__file__,n],stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True) for n in '12345']
     uit=[x.communicate()[0] for x in d];print('\n'.join(uit));fout=any(x.returncode for x in d) or 'FOUT' in ''.join(uit);print('NIET GOED' if fout else 'ALLES GOED');sys.exit(fout)
 DEEL=sys.argv[1];POORT=8122+int(DEEL);TMP=tempfile.mkdtemp()
 ROOT=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CHROME=next((p for p in map(shutil.which,["google-chrome","chromium","chromium-browser"]) if p),None)
 import json,re,datetime,openpyxl,zipfile,urllib.parse as U
 from playwright.sync_api import sync_playwright
-hdr=['NEVO-versie/NEVO-version','Voedingsmiddelgroep','Food group','NEVO-code','Voedingsmiddelnaam/Dutch food name','Engelse naam/Food name','Synoniem','Hoeveelheid/Quantity','ENERCJ (kJ)','ENERCC (kcal)','PROT (g)','PROTPL (g)','FAT (g)','CHO (g)','SUGAR (g)','FIBT (g)','NA (mg)','CHORL (mg)']
+hdr=['NEVO-versie/NEVO-version','Voedingsmiddelgroep','Food group','NEVO-code','Voedingsmiddelnaam/Dutch food name','Engelse naam/Food name','Synoniem','Hoeveelheid/Quantity','ENERCJ (kJ)','ENERCC (kcal)','PROT (g)','PROTPL (g)','FAT (g)','FASAT (g)','CHO (g)','SUGAR (g)','FIBT (g)','NA (mg)','CHORL (mg)']
 base=[('Yoghurt halfvolle',46,4,1.5,4.2,''),('Brood volkoren-',235,10,2.5,40,'volkorenbrood'),('Kipfilet rauw',108,23.3,1.6,0,''),('Kipfilet bereid',155,30,4,0,''),('Rijst witte rauw',352,7,.8,78,''),('Rijst witte gekookt',146,3,.3,32,''),('Uien rauw',37,1.2,.1,6,'ui'),('Uien gebakken',90,1.5,5,7,''),('Olie olijf-',900,0,100,0,''),('Olie zonnebloem-',900,0,100,0,''),('Kokosmelk blik',180,1.6,18,3,''),('Knoflook rauw',149,6,.5,28,''),('Tomaten rauw',20,.7,.3,2.9,''),('Aardappelen rauw',82,2,.1,17,''),('Gehakt runder- rauw',230,19,17,0,'rundergehakt'),('Pasta witte ongekookt',354,12,1.8,71,'spaghetti'),('Ei kippen- rauw gem',132,12.3,9.7,.2,''),('Ei kippen- gekookt gem',128,12.3,9.1,.2,''),('Ei kippen- gebakken',220,13,18,.2,''),('Eiwitreep m pinda',506,30,25,30,''),('Eipoeder kippen-',574,46,42,2,''),('Eiwit kippenei rauw',44,10,0,1,''),('Paprika rode rauw',32,1,.3,5,'')]
 dec=lambda x:str(x).replace('.',',')
-rows=[['NEVO-Online 2025 9.0','1','g',str(i+1),n,'e',syn,'per 100g','1',dec(k),dec(p),'0',dec(f),dec(c),dec(c/2),'2,5','100','7'] for i,(n,k,p,f,c,syn) in enumerate(base)]
-rows+=[['NEVO-Online 2025 9.0','1','g',str(1000+i),f'Testproduct {i}','e','','per 100g','1','100','1','0','1','20','0','1','10',''] for i in range(1200)]
+rows=[['NEVO-Online 2025 9.0','1','g',str(i+1),n,'e',syn,'per 100g','1',dec(k),dec(p),'0',dec(f),dec(round(f*.4,2)),dec(c),dec(c/2),'2,5','100','7'] for i,(n,k,p,f,c,syn) in enumerate(base)]
+rows+=[['NEVO-Online 2025 9.0','1','g',str(1000+i),f'Testproduct {i}','e','','per 100g','1','100','1','0','1','0,4','20','0','1','10',''] for i in range(1200)]
 csv='\n'.join('|'.join('"'+c+'"' for c in r) for r in [hdr]+rows)
 open(TMP+'/NEVO2025_v9.0.csv','w',encoding='utf-8').write(csv)
 z=zipfile.ZipFile(TMP+'/nevo.zip','w',zipfile.ZIP_DEFLATED);z.writestr('NEVO2025_v9.0_Details.csv','x'*50+'\n'+'|'.join(hdr)+'\n');z.writestr('NEVO2025_v9.0_Recepten_Recipes.csv','a|b\n1|2');z.write(TMP+'/NEVO2025_v9.0.csv','NEVO2025_v9.0.csv');z.close()
 wb=openpyxl.Workbook();ws=wb.active;ws.append(hdr)
 for r in rows[:150]: ws.append(r[:3]+[int(r[3])]+r[4:9]+[float(x.replace(',','.')) if x else None for x in r[9:]])
 wb.save(TMP+'/nevo.xlsx')
-DB={t:[] for t in ['log','producten','maxima','koppelingen','recepten','nevo','personen']};geen14=[False];X=['vezel','suiker','natrium','chol'];DB['personen']=[{'id':1,'naam':'Anna'},{'id':2,'naam':'Bram'}]
+DB={t:[] for t in ['log','producten','maxima','koppelingen','recepten','nevo','personen']};geen14=[False];X=['verzadigd','vezel','suiker','natrium','chol'];DB['personen']=[{'id':1,'naam':'Anna'},{'id':2,'naam':'Bram'}]
 REC=[{'id':7,'name':'Kipcurry met rijst','category':'kip','nutrition':{'kcal':130,'protein':8,'carbs':14,'fat':4},'ingredients':['400 g kipfilet, in blokjes','300 g rijst','1 blik kokosmelk (400 ml)','2 uien','2 el olijfolie','zout en peper','Voor de garnering:']},{'id':8,'name':'Spaghetti','category':'pasta','nutrition':None,'ingredients':'["500 gr spaghetti","500 g rundergehakt"]'}]
 offs=[False];fn=[False];offline=[False];errs=[];ai=[0]
 def route(r):
@@ -37,11 +37,11 @@ def route(r):
         if t=='recipes': return r.fulfill(headers=h,json=REC)
         L=DB[t[8:]]
         if q.method=='GET':
-            if 'vezel' in P: return r.fulfill(headers=h,json=[{'code':1}] if any(x.get('vezel') is not None for x in L) else [])
+            if 'verzadigd' in P: return r.fulfill(headers=h,json=[{'code':1}] if any(x.get('verzadigd') is not None for x in L) else [])
             o=int(P.get('offset',0));return r.fulfill(headers=h,json=L[o:o+1000])
         if q.method=='POST':
             b=json.loads(q.post_data);b=b if isinstance(b,list) else [b]
-            if geen14[0] and any(k in x for x in b for k in X): return r.fulfill(status=400,headers=h,json={'code':'PGRST204','message':'Could not find the column'})
+            if geen14[0] and any(k in x for x in b for k in (X if geen14[0]==True else ['verzadigd'])): return r.fulfill(status=400,headers=h,json={'code':'PGRST204','message':'Could not find the column'})
             k=P['on_conflict'].split(',')
             for x in b:
                 L[:]=[y for y in L if any(y[c]!=x[c] for c in k)];L.append(x)
@@ -54,7 +54,7 @@ def route(r):
         if q.method=='DELETE':
             L[:]=[y for y in L if y['id']!=P['id'][3:]];return r.fulfill(status=204,headers=h)
     if 'openfoodfacts' in u.hostname:
-        p={'code':'8710400000001','product_name':'Krokante Muesli','brands':'AH','nutriments':{'energy_100g':1736,'proteins_100g':9,'carbohydrates_100g':65,'fat_100g':12,'fiber_100g':8}}
+        p={'code':'8710400000001','product_name':'Krokante Muesli','brands':'AH','nutriments':{'energy_100g':1736,'proteins_100g':9,'carbohydrates_100g':65,'fat_100g':12,'saturated-fat_100g':4,'fiber_100g':8}}
         if '/api/v2' in u.path:
             return r.fulfill(headers={'access-control-allow-origin':'*'},status=200 if '0001' in u.path else 404,json={'product':p} if '0001' in u.path else {'status':0})
         if offs[0]: return r.fulfill(status=503,body='x')
@@ -80,7 +80,7 @@ with sync_playwright() as p:
     g.fill('#l-e','test@voorbeeld.nl');g.fill('#l-w','x');g.click('text=Inloggen');g.click('button:has-text("Anna")');g.wait_for_timeout(800)
     ok('Stel een maximum' in g.inner_text('#app'),'inloggen en persoon kiezen')
     nu=datetime.date.today();dg=lambda n:(nu-datetime.timedelta(n)).isoformat()
-    def rij(n,gram=100,**k): return dict({'id':f'z{n}-{len(DB["log"])}','persoon':1,'datum':dg(n),'maaltijd':1,'naam':'Testmaaltijd','gram':gram,'kcal':200,'eiwit':10,'koolh':25,'vet':6.6667,'vezel':2,'suiker':5,'natrium':200,'chol':10,'bron':'eigen','bron_id':None,'aangemaakt':dg(n)+'T12:00:00Z'},**k)
+    def rij(n,gram=100,**k): return dict({'id':f'z{n}-{len(DB["log"])}','persoon':1,'datum':dg(n),'maaltijd':1,'naam':'Testmaaltijd','gram':gram,'kcal':200,'eiwit':10,'koolh':25,'vet':6.6667,'verzadigd':2,'vezel':2,'suiker':5,'natrium':200,'chol':10,'bron':'eigen','bron_id':None,'aangemaakt':dg(n)+'T12:00:00Z'},**k)
     if DEEL=='1':
         g.click('[aria-label=Instellingen]');g.fill('#m1','2000');g.fill('#m2','1800');g.click('[data-a=bewaarMax]')
         for f in [TMP+'/nevo.xlsx',TMP+'/nevo.zip']:
@@ -131,12 +131,12 @@ with sync_playwright() as p:
         print(g.evaluate("""['500 gr spaghetti','4 eieren','1 1/2 el olie','½ ui','2-3 teentjes knoflook','2 blikken tomatenblokjes à 400 g','1 blik mais (300 g)','snufje zout','1,5 l water','400 ml groentebouillon','2 grote courgettes','olijfolie','250 g spekjes'].map(t=>{const o=ontleed(t);return [o.naam,o.sleutel,standaardGram(o)].join(' / ')}).join('\\n')"""))
         print(g.evaluate('''['150 g zachte, ongezouten boter','400 g kipfilet, in blokjes','3 grote, rijpe tomaten','zoete aardappel, geschild','verse koriander','koriander en peterselie (ter garnering)','1 bosje basilicum','100 g basilicum','basilicum en mozzarella','2 tl gerookt paprikapoeder','1 tl komijn, gemalen','snufje zout','2 tl kerriepoeder','handje peterselie, fijngehakt','gedroogde oregano','kruidenboter','1 rode peper','2 takjes tijm','200 g spinazie','scheutje melk'].map(t=>{const o=ontleed(t);return t+' => '+o.naam+(isKruid(o)||GEEN.test(norm(o.naam))?'  [telt niet mee]':'')}).join('\\n')'''))
     elif DEEL=='2':
-        g.click('[aria-label=Instellingen]');g.set_input_files('#nevo-bestand',TMP+'/nevo.zip');g.wait_for_timeout(1500);ok(len(DB['nevo'])==1223 and DB['nevo'][0]['vezel']==2.5 and DB['nevo'][-1]['chol'] is None,'NEVO met extra waarden, leeg blijft onbekend');g.go_back();g.wait_for_timeout(300)
+        g.click('[aria-label=Instellingen]');g.set_input_files('#nevo-bestand',TMP+'/nevo.zip');g.wait_for_timeout(1500);ok(len(DB['nevo'])==1223 and DB['nevo'][0]['vezel']==2.5 and DB['nevo'][0]['verzadigd']==.6 and DB['nevo'][-1]['chol'] is None,'NEVO met extra waarden, leeg blijft onbekend');g.go_back();g.wait_for_timeout(300)
         # voeding en statistieken (1.4)
         g.set_viewport_size({'width':390,'height':844})
         DB['log'].clear();DB['maxima'][:]=[{'persoon':1,'vanaf':dg(200),'kcal':2000}]
         for n,gr in [(1,900),(2,1100),(3,1000),(0,300),(20,800),(90,500)]: DB['log'].append(rij(n,gr))
-        DB['log'].append(rij(0,100,naam='Oude muesli',vezel=None,suiker=None,natrium=None,chol=None))
+        DB['log'].append(rij(0,100,naam='Oude muesli',verzadigd=None,vezel=None,suiker=None,natrium=None,chol=None))
         g.reload();g.wait_for_timeout(1800);t=g.inner_text('#voeding');print('   ',t.replace('\n',' | '))
         ok('6 g' in t and '1,5 g' in t and '30 mg' in t,'vezels, zout en cholesterol opgeteld');ok(all(x in t for x in ['50%','30%','20%']),'percentages van de calorieën');ok('van Oude muesli' in t,'onbekende waarden gemeld')
         g.screenshot(path='/tmp/s_voeding.png',full_page=True);g.click('[aria-label=Statistieken]');t=g.inner_text('#app')
@@ -154,19 +154,21 @@ with sync_playwright() as p:
             for k in ('Week','Maand'): g.click(f'.tabs >> text={k}');ok(g.evaluate("document.documentElement.scrollWidth<=innerWidth"),f'statistieken passen op {w} breed, {k}')
             g.screenshot(path=f'/tmp/s_stat{w}.png',full_page=True);g.go_back();g.wait_for_timeout(200)
         # ander apparaat heeft nog de oude NEVO-tabel
-        g.evaluate("localStorage.setItem('ct_nevo',JSON.stringify(nevo.map(({vezel,suiker,natrium,chol,...r})=>r)))");g.reload();g.wait_for_timeout(2500);ok(g.evaluate("nevo.some(n=>n.vezel!=null)"),'NEVO ververst op ander apparaat')
+        g.evaluate("localStorage.setItem('ct_nevo',JSON.stringify(nevo.map(({verzadigd,...r})=>r)))");g.reload();g.wait_for_timeout(2500);ok(g.evaluate("nevo.some(n=>n.verzadigd!=null)"),'NEVO ververst op ander apparaat')
         # merkproduct van voor 1.4
-        g.evaluate("localStorage.removeItem('ct_aangevuld')");DB['producten'].append({'id':'8710400000001','barcode':'8710400000001','naam':'Krokante Muesli','merk':'AH','kcal':415,'eiwit':9,'koolh':65,'vet':12,**{k:None for k in X},'portie':None,'herkomst':'off'});n=len(DB['log']);g.reload();g.wait_for_timeout(3000);ok(DB['producten'][-1]['vezel']==8 and DB['producten'][-1]['kcal']==415 and len(DB['log'])==n,'oud merkproduct aangevuld, logboek gelijk')
+        g.evaluate("localStorage.removeItem('ct_aangevuld2')");DB['producten'].append({'id':'8710400000001','barcode':'8710400000001','naam':'Krokante Muesli','merk':'AH','kcal':415,'eiwit':9,'koolh':65,'vet':12,**{k:None for k in X},'portie':None,'herkomst':'off'});n=len(DB['log']);g.reload();g.wait_for_timeout(3000);ok(DB['producten'][-1]['vezel']==8 and DB['producten'][-1]['verzadigd']==4 and DB['producten'][-1]['kcal']==415 and len(DB['log'])==n,'oud merkproduct aangevuld, logboek gelijk')
         # app al bijgewerkt, SQL van 1.4 nog niet uitgevoerd
+        geen14[0]='2.0'
+        g.click('[aria-label="Snacks toevoegen"]');g.fill('#q','halfvolle');g.click('[data-a=snel] >> nth=0');g.wait_for_timeout(600);ok('verzadigd' not in DB['log'][-1] and DB['log'][-1]['vezel']==2.5 and g.evaluate('wachtrij.length')==0,'zonder SQL van 2.0 blijven de andere waarden bewaard')
         geen14[0]=True
         for l in DB.values():
             for x in l:
                 for k in X: x.pop(k,None)
         g.evaluate("localStorage.removeItem('ct_nevo')");g.reload();g.wait_for_timeout(2500);n=len(DB['log']);g.click('[aria-label="Snacks toevoegen"]');g.fill('#q','halfvolle');g.click('[data-a=snel] >> nth=0');g.wait_for_timeout(600)
-        ok(len(DB['log'])==n+1 and 'vezel' not in DB['log'][-1] and g.evaluate('wachtrij.length')==0,'zonder SQL gaat er niets verloren');ok('calotel-1.4.sql' in g.inner_text('#voeding'),'melding dat de SQL nog moet')
-        g.click('[aria-label=Instellingen]');g.set_input_files('#nevo-bestand',TMP+'/nevo.zip');g.wait_for_timeout(1500);ok('calotel-1.4.sql' in g.inner_text('#toast'),'NEVO inladen zonder SQL geeft duidelijke melding');g.go_back();g.wait_for_timeout(200)
+        ok(len(DB['log'])==n+1 and 'vezel' not in DB['log'][-1] and g.evaluate('wachtrij.length')==0,'zonder SQL gaat er niets verloren');ok('calotel-2.0.sql' in g.inner_text('#voeding'),'melding dat de SQL nog moet')
+        g.click('[aria-label=Instellingen]');g.set_input_files('#nevo-bestand',TMP+'/nevo.zip');g.wait_for_timeout(1500);ok('calotel-2.0.sql' in g.inner_text('#toast'),'NEVO inladen zonder SQL geeft duidelijke melding');g.go_back();g.wait_for_timeout(200)
     elif DEEL=='3':
-        g.click('[aria-label=Instellingen]');g.set_input_files('#nevo-bestand',TMP+'/nevo.zip');g.wait_for_timeout(1500);ok(len(DB['nevo'])==1223 and DB['nevo'][0]['vezel']==2.5 and DB['nevo'][-1]['chol'] is None,'NEVO met extra waarden, leeg blijft onbekend');g.go_back();g.wait_for_timeout(300)
+        g.click('[aria-label=Instellingen]');g.set_input_files('#nevo-bestand',TMP+'/nevo.zip');g.wait_for_timeout(1500);ok(len(DB['nevo'])==1223 and DB['nevo'][0]['vezel']==2.5 and DB['nevo'][0]['verzadigd']==.6 and DB['nevo'][-1]['chol'] is None,'NEVO met extra waarden, leeg blijft onbekend');g.go_back();g.wait_for_timeout(300)
         DB['producten'].append({'id':'8710400000001','barcode':'8710400000001','naam':'Krokante Muesli','merk':'AH','kcal':415,'eiwit':9,'koolh':65,'vet':12,'vezel':8,'suiker':None,'natrium':None,'chol':None,'portie':None,'herkomst':'off'})
         # nette namen en naam aanpassen (1.5)
         namen=[('ch MEUIGE SMEERKAAS -NATUREL- Volromig NUTRI-SCORE','Ch meuige smeerkaas naturel Volromig'),('Milk','Melk'),('Semi-skimmed milk','Halfvolle melk'),('HALFVOLLE MELK','Halfvolle melk'),('AH KIP EN BROOD','AH kip en brood'),('Krokante Muesli Naturel','Krokante Muesli Naturel'),('Milk Shake Banaan','Milk Shake Banaan'),('Nutri-Score B Crackers','Crackers'),('Nutri-score Appelmoes','Appelmoes'),('NUTRI-SCORE','NUTRI-SCORE'),('Appel- en perensap','Appel- en perensap'),('iChoc puur','iChoc puur'),('KitKat','KitKat'),('M&M\'s','M&M\'s'),('7UP','7UP'),('VITAMINE B12 TABLETTEN','Vitamine B12 tabletten'),('','')]
@@ -181,13 +183,13 @@ with sync_playwright() as p:
         nw=next(x for x in DB['producten'] if x['id']==pr['id']);ok({**nw,'naam':0}=={**oud,'naam':0} and g.evaluate('wachtrij.length')==0,'alleen de naam van het product veranderd')
         g.click('[aria-label="Lunch toevoegen"]');g.fill('#q','halfvolle');g.click('.rij:has-text("NEVO") .n');ok(g.locator('text=Naam aanpassen').count()==0,'NEVO-namen blijven staan');g.go_back();g.wait_for_timeout(200);g.go_back();g.wait_for_timeout(200)
         # NEVO op een ander apparaat: melding verdwijnt vanzelf
-        oudeN="localStorage.setItem('ct_nevo',JSON.stringify(nevo.map(({vezel,suiker,natrium,chol,...r})=>r)))"
+        oudeN="localStorage.setItem('ct_nevo',JSON.stringify(nevo.map(({verzadigd,...r})=>r)))"
         def opnieuw(js): g.evaluate(js);g.reload();g.wait_for_selector('[aria-label=Instellingen]',state='attached');g.evaluate("A.inst()")
         offline[0]=True;opnieuw(oudeN);g.wait_for_timeout(700);t=g.inner_text('#app');ok('wordt bijgewerkt' in t and 'opnieuw in bij' not in t,'zonder internet niet vragen om opnieuw in te laden');offline[0]=False
         g.fill('#m1','1950');g.evaluate('laad()');g.wait_for_timeout(1500);t=g.inner_text('#app');ok('wordt bijgewerkt' not in t and 'opnieuw in bij' not in t and g.input_value('#m1')=='1950','melding verdwijnt vanzelf, ingevuld maximum blijft staan')
         opnieuw("localStorage.removeItem('ct_nevo')");g.wait_for_timeout(1500);ok('1.223 producten' in g.inner_text('#app'),'nieuw apparaat haalt tabel vanzelf op')
         bew=[dict(x) for x in DB['nevo']]
-        for x in DB['nevo']: x['vezel']=None
+        for x in DB['nevo']: x['verzadigd']=None
         opnieuw(oudeN);g.wait_for_timeout(1500);ok('opnieuw in bij' in g.inner_text('#app'),'wel vragen als de tabel in Supabase oud is')
         DB['nevo'].clear();opnieuw("localStorage.removeItem('ct_nevo')");g.wait_for_timeout(1500);ok('Nog niet ingeladen' in g.inner_text('#app'),'wel vragen als de tabel er niet is')
         g.set_input_files('#nevo-bestand',TMP+'/nevo.zip');g.wait_for_timeout(1500);ok('1.223 producten' in g.inner_text('#nevo-deel') and len(DB['nevo'])==1223,'inladen werkt nog');g.go_back();g.wait_for_timeout(300)
@@ -207,8 +209,8 @@ with sync_playwright() as p:
         g.click('[aria-label=Statistieken]');ok(g.locator('.staaf').count()==1 and g.locator('[aria-label=Later]').is_disabled(),'planning niet in statistieken');g.go_back();g.wait_for_timeout(200)
         g.reload();g.wait_for_timeout(1500);naardag(1).click();ok('683 kcal gepland' in g.inner_text('#app'),'planning blijft na herladen')
         g.set_viewport_size({'width':340,'height':700});ok(g.evaluate("document.documentElement.scrollWidth<=innerWidth"),'planning past op smal scherm')
-    else:
-        g.click('[aria-label=Instellingen]');g.set_input_files('#nevo-bestand',TMP+'/nevo.zip');g.wait_for_timeout(1500);ok(len(DB['nevo'])==1223 and DB['nevo'][0]['vezel']==2.5 and DB['nevo'][-1]['chol'] is None,'NEVO met extra waarden, leeg blijft onbekend');g.go_back();g.wait_for_timeout(300)
+    elif DEEL=='4':
+        g.click('[aria-label=Instellingen]');g.set_input_files('#nevo-bestand',TMP+'/nevo.zip');g.wait_for_timeout(1500);ok(len(DB['nevo'])==1223 and DB['nevo'][0]['vezel']==2.5 and DB['nevo'][0]['verzadigd']==.6 and DB['nevo'][-1]['chol'] is None,'NEVO met extra waarden, leeg blijft onbekend');g.go_back();g.wait_for_timeout(300)
         # kiezen bij kopiëren (1.8)
         vdk=lambda:sorted((x['naam'],x['gram']) for x in DB['log'] if x['datum']==dg(0))
         SN=[('Appel',135),('Noten',25),('Koffie',150),('Chocola',20),('Rijstwafel',16)]+[(f'Snack {i}',10) for i in range(7)]
@@ -251,4 +253,35 @@ with sync_playwright() as p:
         zeg('<img src=x onerror=alert(1)>');ok(g.locator('#app img').count()==0,'gehoorde tekst veilig getoond');g.go_back();g.wait_for_timeout(300)
         g.set_viewport_size({'width':340,'height':700});ok(g.evaluate("document.documentElement.scrollWidth<=innerWidth"),'microfoon past op smal scherm')
         g.add_init_script("delete window.SpeechRecognition;Object.defineProperty(window,'SpeechRecognition',{value:undefined});Object.defineProperty(window,'webkitSpeechRecognition',{value:undefined})");g.reload();g.wait_for_timeout(1000);ok(g.locator('[data-a=mic]').count()==0 and g.locator('[data-a=voegtoe]').count()==4,'zonder spraak in de browser geen knop')
+    else:
+        g.click('[aria-label=Instellingen]');g.set_input_files('#nevo-bestand',TMP+'/nevo.zip');g.wait_for_timeout(1500);ok(len(DB['nevo'])==1223 and DB['nevo'][0]['vezel']==2.5 and DB['nevo'][0]['verzadigd']==.6 and DB['nevo'][-1]['chol'] is None,'NEVO met extra waarden, leeg blijft onbekend');g.go_back();g.wait_for_timeout(300)
+        # maandrapport (2.0). Gerekend vanaf de vorige hele maand, zodat de test op elke datum hetzelfde doet
+        def mnd(k):
+            a=nu.year*12+nu.month-1-k;return f'{a//12}-{a%12+1:02d}'
+        def M(k,d,gram=1000,**o): return rij(0,gram,**{'id':f'm{k}-{d}-{len(DB["log"])}','datum':f'{mnd(k)}-{d:02d}',**o})
+        vul=lambda:(g.evaluate('localStorage.removeItem("ct_data")'),g.reload(),g.wait_for_timeout(1300),g.click('[aria-label=Statistieken]'),g.click('[data-a=rapport]'),g.wait_for_timeout(700))
+        blok=lambda k:g.inner_text(f'[data-a=rapPunt][data-x={k}]')
+        DB['maxima'][:]=[{'persoon':1,'vanaf':'2020-01-01','kcal':2000}]
+        # 12 dagen van 2.000 kcal: zout 7,5 g, vezels 20 g, vet 30%, verzadigd 12%. De maand ervoor was slechter.
+        W=dict(natrium=300,verzadigd=2.6667,naam='Hoofdmaaltijd')
+        DB['log'][:]=[M(1,d,**W) for d in range(1,13)]+[M(2,d,**{**W,'natrium':360,'vezel':1.5}) for d in range(1,13)]+[M(3,d,**{**W,'natrium':400}) for d in range(1,5)]+[M(1,d,persoon=2,natrium=4000) for d in range(1,13)]
+        vul();t=g.inner_text('#app');g.screenshot(path='/tmp/s_rapport.png',full_page=True)
+        ok('1 van de 4 is goed' in t and '12 van de' in t and '2.000 kcal per dag' in t and '12 van de 12 dagen binnen je maximum' in t,'samenvatting van de vorige maand');ok('Let op zout en verzadigd vet' in t and 'Eet meer vezels' in t and 'Wel al beter dan in' in t and 'zout en vezels' in t.split('Wel al beter')[1],'gewone taal en vergelijking')
+        ok('7,5 g' in blok('natrium') and 'Te veel' in blok('natrium') and '9 g' in blok('natrium'),'zout, andere persoon telt niet mee');ok('12%' in blok('verzadigd') and 'Te veel' in blok('verzadigd'),'verzadigd vet');ok('20 g' in blok('vezel') and 'Te weinig' in blok('vezel'),'vezels');ok('30%' in blok('vet') and 'Goed' in blok('vet'),'vet')
+        ok('50%' in blok('koolh') and '100 g' in blok('eiwit') and '100 mg' in blok('chol') and all(w not in blok(k) for k in ('koolh','eiwit','chol','suiker') for w in ('Goed','Te ')),'ter informatie, zonder oordeel')
+        DB['log'].append(M(1,13,500,natrium=1200,naam='Zoute soep',kcal=40));vul();g.click('[data-a=rapPunt][data-x=natrium]');g.wait_for_timeout(600);t=g.inner_text('#app');g.screenshot(path='/tmp/s_rappunt.png',full_page=True)
+        ok('Hoofdmaaltijd' in t and 'Zoute soep' in t and '86%' in t and '14%' in t,'waar het zout vandaan komt');ok('Op 0 van de 13 dagen zat je goed' in t and g.locator('.rapm>div').count()==2,'dagen binnen de grens, alleen maanden met genoeg dagen')
+        g.go_back();g.wait_for_timeout(200);g.click('[aria-label="Vorige maand"]');g.click('[aria-label="Vorige maand"]');g.wait_for_timeout(500);t=g.inner_text('#app');ok('Nog te weinig dagen' in t and '4 van de' in t and g.locator('.chip').count()==0,'te weinig dagen: geen oordeel');g.click('[aria-label="Vorige maand"]');g.wait_for_timeout(300);ok('niets ingevuld' in g.inner_text('#app'),'lege maand')
+        # onbekende waarden: niet gokken, wel aanvullen uit dezelfde bron
+        DB['log'][:]=[M(1,d,**{**W,'verzadigd':1,'vezel':4}) for d in range(1,13)]+[M(1,d,**{**W,'verzadigd':None,'vezel':None,'natrium':None,'naam':'Onbekend','bron_id':None}) for d in range(1,7)]
+        vul();t=g.inner_text('#app');ok('Onzeker' in blok('verzadigd') and 'Bekend van 66%' in blok('verzadigd') and 'Nog niet te beoordelen' in t,'te veel onbekend: geen oordeel over verzadigd vet');ok('Goed' in blok('vezel'),'genoeg vezels blijft goed, ook als er iets onbekend is')
+        n0=DB['nevo'][0];NV=dict(naam='Yoghurt halfvolle',bron='nevo',bron_id='1',kcal=46,eiwit=4,vet=1.5,koolh=4.2,verzadigd=None)
+        DB['log'][:]=[M(1,d,**NV) for d in range(1,13)];vul();ok('Onzeker' not in blok('verzadigd') and DB['log'][0]['verzadigd'] is None,'oude regel aangevuld uit NEVO, logboek gelijk')
+        for x in DB['log']: x['kcal']=50
+        vul();ok('Onzeker' in blok('verzadigd'),'niet aangevuld als het product is veranderd')
+        for w in (390,340):
+            g.set_viewport_size({'width':w,'height':700});ok(g.evaluate("document.documentElement.scrollWidth<=innerWidth"),f'rapport past op {w} breed');g.click('[data-a=rapPunt][data-x=vezel]');g.wait_for_timeout(300);ok(g.evaluate("document.documentElement.scrollWidth<=innerWidth"),f'detail past op {w} breed');g.go_back();g.wait_for_timeout(200)
+        # eigen product met verzadigd vet, en opslag op het apparaat
+        ok(g.evaluate("(()=>{const o={persoon:1,datum:'2020-01-01',maaltijd:0,id:'oud'};D.log.push(o);bewaar();const r=!lees('ct_data',{log:[]}).log.some(x=>x.id==='oud');D.log=D.log.filter(x=>x!==o);return r})()"),'oude dagen vullen de opslag van het apparaat niet')
+        ok(g.evaluate("kolommen([['NEVO-code','Voedingsmiddelnaam','ENERCC (kcal)','PROT (g)','FAT (g)','FAMSCIS (g)','FASAT (g)','CHO (g)']]).k.verzadigd===6"),'juiste NEVO-kolom voor verzadigd vet')
     ok(not errs,'geen paginafouten '+str(errs));b.close()
