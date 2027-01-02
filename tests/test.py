@@ -2,7 +2,7 @@
 Geen echte gegevens of verbindingen. Nodig: python3, playwright, openpyxl en Chrome of Chromium.
 Draaien: python3 tests/test.py   (elke regel hoort met OK te beginnen; schermafdrukken in /tmp/s_*.png)"""
 import os,shutil,subprocess,sys,tempfile
-# Zonder argument: deel 1 (basis), 2 (voeding en statistieken) en 3 (productnamen en vooruit invullen) en 4 (inspreken) tegelijk, elk met een eigen poort en map
+# Zonder argument: deel 1 (basis), 2 (voeding en statistieken) en 3 (productnamen en vooruit invullen) en 4 (kiezen bij kopiëren en inspreken) tegelijk, elk met een eigen poort en map
 if len(sys.argv)<2:
     d=[subprocess.Popen([sys.executable,'-u',__file__,n],stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True) for n in '1234']
     uit=[x.communicate()[0] for x in d];print('\n'.join(uit));fout=any(x.returncode for x in d) or 'FOUT' in ''.join(uit);print('NIET GOED' if fout else 'ALLES GOED');sys.exit(fout)
@@ -116,7 +116,7 @@ with sync_playwright() as p:
         ok('Bram' not in g.inner_text('#app'),'geen namen op dagscherm');W('Bram');ok('maximaal 1.800' in g.inner_text('#app'),'wisselen via Instellingen');g.reload();g.wait_for_timeout(1500);ok('maximaal 1.800' in g.inner_text('#app'),'keuze blijft na herladen');W('Anna');sh('dag11')
         y=(datetime.date.today()-datetime.timedelta(1)).isoformat()
         for x in DB['log']: x['datum']=y
-        g.reload();g.wait_for_timeout(1500);g.click('[data-a=kopieer]');g.wait_for_timeout(300);ok(len([x for x in DB['log'] if x['datum']>y])==2,'ontbijt van gisteren gekopieerd');sh('kopie')
+        g.reload();g.wait_for_timeout(1500);g.click('[data-a=kopieer]');g.wait_for_timeout(200);g.click('[data-a=kopieAlles]');g.click('[data-a=kopieKlaar]');g.wait_for_timeout(400);ok(len([x for x in DB['log'] if x['datum']>y])==2,'ontbijt van gisteren gekopieerd');sh('kopie')
         g.click('[aria-label="Week terug"]');ok('niet vandaag' not in g.inner_text('#app'),'pijltje bladert alleen, dag blijft vandaag');sh('week');g.click('.week button >> nth=3');ok('niet vandaag' in g.inner_text('#app'),'duidelijke melding op andere dag');sh('andere');g.click('text=Naar vandaag')
         # eieren
         g.click('[aria-label="Lunch toevoegen"]');g.fill('#q','ei');sh('ei');print('   ',g.inner_text('#uitslag').split('\n')[1:4]);g.click('.rij .n >> nth=0');sh('ei1');ok(g.input_value('#g')=='1','ei standaard 1 stuk');g.click('[aria-label=Meer]');ok(g.input_value('#g')=='2','plus 1 ei');g.click('[data-a=bewaarItem]');g.wait_for_timeout(300);ok(DB['log'][-1]['gram']==100 and '2 eieren' in g.inner_text('#app'),'2 eieren = 100 g in logboek')
@@ -209,6 +209,18 @@ with sync_playwright() as p:
         g.set_viewport_size({'width':340,'height':700});ok(g.evaluate("document.documentElement.scrollWidth<=innerWidth"),'planning past op smal scherm')
     else:
         g.click('[aria-label=Instellingen]');g.set_input_files('#nevo-bestand',TMP+'/nevo.zip');g.wait_for_timeout(1500);ok(len(DB['nevo'])==1223 and DB['nevo'][0]['vezel']==2.5 and DB['nevo'][-1]['chol'] is None,'NEVO met extra waarden, leeg blijft onbekend');g.go_back();g.wait_for_timeout(300)
+        # kiezen bij kopiëren (1.8)
+        vdk=lambda:sorted((x['naam'],x['gram']) for x in DB['log'] if x['datum']==dg(0))
+        SN=[('Appel',135),('Noten',25),('Koffie',150),('Chocola',20),('Rijstwafel',16)]+[(f'Snack {i}',10) for i in range(7)]
+        DB['log'][:]=[rij(1,w,id=f'k{i}',maaltijd=3,naam=n) for i,(n,w) in enumerate(SN)]+[rij(1,50,id='o1',maaltijd=0,naam='Havermout'),rij(1,77,id='p2',maaltijd=3,naam='Andermans snack',persoon=2)]
+        g.reload();g.wait_for_timeout(1500);KS='[data-a=kopieer][data-x="3"]';g.click('[data-a=kopieer][data-x="0"]');g.wait_for_timeout(300);ok(vdk()==[('Havermout',50)] and g.locator('.week').count()==1,'een product meteen gekopieerd');ok(g.locator('[data-a=kopieer][data-x="0"]').count()==0,'geen kopieerknop als alles er al staat')
+        g.click(KS);t=g.inner_text('#app');ok('Snacks van gisteren' in t and g.locator('.kiesrij').count()==12 and 'Andermans' not in t and g.locator('[aria-checked=true]').count()==0 and g.locator('[data-a=kopieKlaar]').is_disabled() and len(vdk())==1,'keuzelijst, nog niets gekozen of toegevoegd')
+        for n in ['Appel','Koffie','Noten','Noten']: g.click(f'.kiesrij:has-text("{n}")')
+        ok('2 toevoegen, 570 kcal' in g.inner_text('[data-a=kopieKlaar]'),'aantal en calorieën op de knop '+g.inner_text('[data-a=kopieKlaar]'));bb=g.locator('[data-a=kopieKlaar]').bounding_box();ok(bb['y']+bb['height']<=g.viewport_size['height'],'knop blijft in beeld bij lange lijst');g.screenshot(path='/tmp/s_kopiekies.png')
+        g.click('[data-a=kopieKlaar]');g.wait_for_timeout(400);ok(vdk()==[('Appel',135),('Havermout',50),('Koffie',150)] and g.locator('.week').count()==1,'alleen de gekozen snacks '+str(vdk()));ok(len([x for x in DB['log'] if x['datum']==dg(1)])==14,'gisteren blijft gelijk')
+        g.click('#toast button');g.wait_for_timeout(300);ok(vdk()==[('Havermout',50)],'kopie ongedaan maken');g.click(KS);g.click('.kiesrij:has-text("Appel")');g.click('[data-a=kopieKlaar]');g.wait_for_timeout(400)
+        g.click(KS);ok(g.locator('.kiesrij:has-text("staat er al")').count()==1 and g.locator('#toast').is_hidden(),'later nog kiezen, met label staat er al');g.screenshot(path='/tmp/s_kopiekies2.png');g.click('[data-a=kopieAlles]');ok(g.locator('[aria-checked=true]').count()==11 and 'Niets kiezen' in g.inner_text('#app'),'alles kiezen slaat over wat er al staat');g.set_viewport_size({'width':340,'height':700});ok(g.evaluate("document.documentElement.scrollWidth<=innerWidth"),'keuzelijst past op smal scherm');g.set_viewport_size({'width':390,'height':844})
+        g.click('[data-a=terug]');g.wait_for_timeout(300);ok(len(vdk())==2,'teruggaan kopieert niets')
         # inspreken (1.7): de spraakdienst van de browser is nagebootst
         g.add_init_script("""window.ZEG=null;window.SpeechRecognition=class{start(){window.REC=this;setTimeout(()=>{const z=window.ZEG;if(z===null)return;if(z[0]==='!')this.onerror({error:z.slice(1)});else if(z){const h=z.split(' ').slice(0,2).join(' ');this.onresult({results:[[{transcript:h}]]});this.onresult({results:[[{transcript:h}],[{transcript:z}]]})}this.onend()},60)}stop(){this.onend()}abort(){this.onend()}}""")
         P=lambda i,n,m,k: {'id':i,'barcode':None,'naam':n,'merk':m,'kcal':k,'eiwit':5,'koolh':5,'vet':5,**{z:None for z in X},'portie':None,'herkomst':'off'}

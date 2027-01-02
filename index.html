@@ -52,7 +52,8 @@ h1{font-size:38px;letter-spacing:-.02em;line-height:1}h2{font-size:20px}p{margin
 .veld{width:100%;height:52px;border:0;border-radius:16px;background:var(--kaart);padding:0 18px}
 .label{display:block;font-size:13px;font-weight:500;color:var(--zacht);margin-bottom:6px}
 .hoofd{min-height:56px;border-radius:16px;background:var(--accent);color:#fff;font-weight:600;width:100%;padding:8px 16px}
-.hoofd:disabled{opacity:.5}
+.hoofd:disabled{opacity:.5}.hoofd.plakt{position:sticky;bottom:calc(16px + env(safe-area-inset-bottom,0px))}.hoofd.plakt:disabled{opacity:1;background:#9DAAB6}
+.vink{flex:none;width:26px;height:26px;border-radius:8px;display:flex;align-items:center;justify-content:center;box-shadow:inset 0 0 0 2px #8F897D;color:transparent}.vink svg{width:16px;height:16px}.kiesrij[aria-checked=true]{background:var(--accent-licht)}[aria-checked=true] .vink{background:var(--accent);box-shadow:none;color:#fff}.rij .n span b{font-weight:600;color:var(--accent)}
 .tweede{min-height:50px;border-radius:16px;border:1.5px solid var(--accent);background:var(--kaart);color:var(--accent);font-weight:600;width:100%;padding:8px 16px}
 .tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.tabs.vier{grid-template-columns:repeat(4,minmax(0,1fr))}
 .tabs button{min-height:46px;border-radius:14px;background:var(--kaart);font-weight:600;font-size:15px}
@@ -123,7 +124,7 @@ h2+.verd{padding-top:10px}.verd{display:flex;align-items:center;gap:10px;padding
 <script>
 'use strict';
 /* ============ INSTELLINGEN ============ */
-const VERSIE = '1.7';
+const VERSIE = '1.8';
 const SB_URL = 'https://kegpsbtlfnqxrwiaeovc.supabase.co';
 const SB_KEY = 'sb_publishable_4afcXICjvnZHcjxruVoMRA_PKFBp1hp';     // openbare sleutel, zelfde als Cucina en Boodschappen
 const SESSION_KEY = 'cucina_session';                                // gedeelde inlog met Cucina
@@ -795,7 +796,7 @@ function vraagOpties() {
 }
 
 /* ============ SCHERMEN ============ */
-const IC = { plus: '<path d="M12 5v14M5 12h14"/>', terug: '<path d="M15 5l-7 7 7 7"/>', inst: '<path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="3"/><circle cx="8" cy="17" r="3"/>', kal: '<rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M8 3v4M16 3v4"/>', rechts: '<path d="M9 5l7 7-7 7"/>', mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>', stat: '<path d="M6 20v-7M12 20V5M18 20v-10"/>' };
+const IC = { vink: '<path d="M5 12.5l4.5 4.5L19 7.5"/>', plus: '<path d="M12 5v14M5 12h14"/>', terug: '<path d="M15 5l-7 7 7 7"/>', inst: '<path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="3"/><circle cx="8" cy="17" r="3"/>', kal: '<rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M8 3v4M16 3v4"/>', rechts: '<path d="M9 5l7 7-7 7"/>', mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>', stat: '<path d="M6 20v-7M12 20V5M18 20v-10"/>' };
 const ic = (n, b = 2.2) => `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${b}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[n]}</svg>`;
 const kop = t => `<div class="regel" style="justify-content:flex-start;gap:12px"><button class="icoon wit" data-a="terug" aria-label="Terug">${ic('terug')}</button><h1 style="font-size:24px;line-height:1.15;letter-spacing:0;overflow-wrap:anywhere">${esc(t)}</h1></div>`;
 const maaltijdKeuze = () => `<div><span class="label">Maaltijd</span><div class="tabs vier">${MAALTIJDEN.map((m, i) => `<button data-a="maaltijd" data-x="${i}" class="${S.maaltijd === i ? 'aan' : ''}" aria-pressed="${S.maaltijd === i}">${m}</button>`).join('')}</div></div>`;
@@ -819,6 +820,12 @@ function grafiek(p) {
     ${k ? `<div class="regel" style="margin-top:8px"><span>${hoofdletter(dagNaam(k.d, { weekday: 'long', day: 'numeric', month: 'long' }))}: <b style="font-weight:600">${k.leeg ? 'niets ingevuld' : toon(k.t.kcal) + ' kcal'}</b></span><button class="snel" data-a="statOpen" data-x="${k.d}">Open dag</button></div>` : '<p class="klein" style="margin-top:10px">Tik op een dag om die te bekijken.</p>'}`;
 }
 const V = {
+  kopie() {
+    const k = S.kopie, l = kopieLijst(), aan = l.filter(r => r.aan), vrij = l.filter(r => !r.al);
+    return `${kop(MAALTIJDEN[k.m] + ' van ' + vanDag(k.van))}<div class="regel"><span class="zacht">Tik aan wat je wilt kopiëren</span>${vrij.length ? `<button class="link" data-a="kopieAlles">${vrij.every(r => r.aan) ? 'Niets kiezen' : 'Alles kiezen'}</button>` : ''}</div>
+    <div class="groep">${l.map(({ x, al, aan }) => `<button class="rij kiesrij" role="checkbox" aria-checked="${aan}" data-a="kopieKies" data-x="${esc(x.id)}"><span class="vink">${ic('vink', 3.2)}</span><span class="n">${esc(x.naam)}<span>${al ? '<b>staat er al</b>, ' : ''}${inStuks(x, x.gram) ? inStuks(x, x.gram) + ', ' : ''}${komma(x.gram)} g</span></span><span class="k">${toon(deel(x, 'kcal'))}</span></button>`).join('')}</div>
+    <button class="hoofd plakt" data-a="kopieKlaar" ${aan.length ? '' : 'disabled'}>${aan.length ? `${aan.length} toevoegen, ${toon(som(aan.map(r => r.x), 'kcal'))} kcal` : 'Nog niets gekozen'}</button>`;
+  },
   vraag() {
     const s = S.spraak, v = s.vragen[0], x = v.item, al = s.erbij.length ? `<p class="let plan">Al toegevoegd: ${esc(opsom(s.erbij.map(e => e.naam + ' ' + hoeveel(e, e.gram))))}.</p>` : '';
     return `${kop(x ? 'Hoeveel?' : 'Welke bedoel je?')}<p class="zacht">Ik hoorde: "${esc(s.tekst)}"</p>${al}${x ? `<div><label class="label" for="vg">Hoeveel gram ${esc(x.naam)}?</label><input class="veld" id="vg" inputmode="decimal" placeholder="Bijvoorbeeld 100"></div><button class="hoofd" data-a="vraagGram">Toevoegen</button>` : `<input class="veld" id="vq" type="search" aria-label="Product" value="${esc(v.q)}" autocomplete="off"><div id="vraag-opties">${vraagOpties()}</div>`}<button class="link" style="text-align:center" data-a="vraagOver">Overslaan</button>`;
@@ -844,8 +851,8 @@ const V = {
     <div class="week"><button data-a="week" data-x="${plusDagen(eind, -7)}" aria-label="Week terug">${ic('terug')}</button>${dagen.map(d => `<button data-a="dag" data-x="${d}" class="${d === S.dag ? 'aan' : ''}" aria-pressed="${d === S.dag}" aria-label="${dagNaam(d, { weekday: 'long', day: 'numeric', month: 'long' })}${d > nu && logVan(d, p).length ? ', al iets ingevuld' : ''}" ${d > eindig ? 'disabled' : ''}>${dagNaam(d, { weekday: 'short' })}<b>${datum(d).getDate()}</b>${d > nu && logVan(d, p).length ? '<i class="stip"></i>' : ''}</button>`).join('')}<button data-a="week" data-x="${plusDagen(eind, 7)}" aria-label="Week vooruit" ${eind >= eindig ? 'disabled' : ''}>${ic('rechts')}</button></div>
     <div class="${over < 0 ? 'over' : ''}" style="display:flex;flex-direction:column;gap:8px">${mx ? `<div><span class="groot">${toon(Math.abs(over))}</span> <span style="font-weight:500">${over < 0 ? 'kcal boven je maximum' : 'kcal over'}</span></div><div class="balk"><div style="width:${Math.min(100, op / mx * 100)}%"></div></div><div class="regel klein"><span>${toon(op)} kcal ${plan ? 'gepland' : 'gegeten'}</span><span>maximaal ${toon(mx)}</span></div>` : `<div><span class="groot">${toon(op)}</span> <span style="font-weight:500">kcal ${plan ? 'gepland' : 'gegeten'}</span></div><button class="link" data-a="inst">Stel een maximum per dag in</button>`}</div>
     <div class="macro">${['eiwit', 'koolh', 'vet'].map((k, i) => `<div><b>${toon(som(l, k))} g</b>${['Eiwit', 'Koolhydraten', 'Vet'][i]}</div>`).join('')}</div>
-    ${MAALTIJDEN.map((m, i) => { const it = l.filter(x => x.maaltijd === i), v = it.length ? null : vorige(i);
-      return `<section class="groep"><div class="mkop"><h2>${m}</h2><b>${toon(som(it, 'kcal'))}</b>${Spraak ? `<button class="icoon licht" data-a="mic" data-x="${i}" aria-label="${m} inspreken">${ic('mic', 2)}</button>` : ''}<button class="icoon vol" data-a="voegtoe" data-x="${i}" aria-label="${m} toevoegen">${ic('plus', 2.5)}</button></div>${it.map(x => `<button class="rij" data-a="bewerk" data-x="${esc(x.id)}"><span class="n">${esc(x.naam)}<span class="${x.bron === 'recept' ? 'recept' : ''}">${inStuks(x, x.gram) ? inStuks(x, x.gram) + ', ' : ''}${komma(x.gram)} g${x.bron === 'recept' ? ', uit Cucina, geschat' : ''}</span></span><span class="k">${toon(deel(x, 'kcal'))}</span></button>`).join('')}${v ? `<button class="rij link" data-a="kopieer" data-x="${i}">Kopieer ${m.toLowerCase()} van ${v === nu ? 'vandaag' : v === plusDagen(S.dag, -1) ? (S.dag === nu ? 'gisteren' : 'de dag ervoor') : dagNaam(v, { weekday: 'long', day: 'numeric', month: 'short' })}</button>` : ''}</section>`; }).join('')}
+    ${MAALTIJDEN.map((m, i) => { const it = l.filter(x => x.maaltijd === i), v = vorige(i), al = new Set(it.map(bronSleutel)), kan = v && logVan(v, S.persoon, i).some(x => !al.has(bronSleutel(x)));
+      return `<section class="groep"><div class="mkop"><h2>${m}</h2><b>${toon(som(it, 'kcal'))}</b>${Spraak ? `<button class="icoon licht" data-a="mic" data-x="${i}" aria-label="${m} inspreken">${ic('mic', 2)}</button>` : ''}<button class="icoon vol" data-a="voegtoe" data-x="${i}" aria-label="${m} toevoegen">${ic('plus', 2.5)}</button></div>${it.map(x => `<button class="rij" data-a="bewerk" data-x="${esc(x.id)}"><span class="n">${esc(x.naam)}<span class="${x.bron === 'recept' ? 'recept' : ''}">${inStuks(x, x.gram) ? inStuks(x, x.gram) + ', ' : ''}${komma(x.gram)} g${x.bron === 'recept' ? ', uit Cucina, geschat' : ''}</span></span><span class="k">${toon(deel(x, 'kcal'))}</span></button>`).join('')}${kan ? `<button class="rij link" data-a="kopieer" data-x="${i}">Kopieer ${m.toLowerCase()} van ${vanDag(v)}</button>` : ''}</section>`; }).join('')}
     ${l.length ? (t => `<section class="groep" id="voeding"><h2 style="padding:16px 16px 4px">Voeding deze dag</h2>${voeding(t)}${voet(extraTip(), mistTekst(t))}</section>`)(telOp(l)) : ''}`;
   },
   voegtoe() {
@@ -892,6 +899,13 @@ const tekenNevo = () => { const d = $('#nevo-deel'); if (d) d.innerHTML = nevoDe
 const geenTabellen = () => '<p class="let">De tabellen van Calotel staan nog niet in Supabase. Voer eerst calotel.sql uit en open de app daarna opnieuw.</p>';
 const bronTekst = x => x.bron === 'nevo' ? 'NEVO' : (D.prod.find(p => p.id === x.bron_id) || {}).herkomst === 'off' ? 'Open Food Facts' : 'eigen invoer';
 const uitkomst = () => `<div class="g">${toon(deel(S.item, 'kcal', S.gram))} kcal</div><div class="m">${macro3(S.item, S.gram)}</div>`;
+const vanDag = v => v === vandaag() ? 'vandaag' : v === plusDagen(S.dag, -1) ? (S.dag === vandaag() ? 'gisteren' : 'de dag ervoor') : dagNaam(v, { weekday: 'long', day: 'numeric', month: 'short' });
+// Kopiëren van een eerdere dag: S.kopie = { m, van, aan: ids }
+const kopieLijst = () => { const k = S.kopie, al = new Set(logVan(S.dag, S.persoon, k.m).map(bronSleutel)); return logVan(k.van, S.persoon, k.m).map(x => ({ x, al: al.has(bronSleutel(x)), aan: k.aan.has(x.id) })); };
+function kopieer(rijen) {
+  const m = rijen[0].maaltijd, l = rijen.map(e => { const b = bronItem(e.bron, e.bron_id); return b && EXTRA.every(k => e[k] == null) && +b.kcal === +e.kcal ? { ...e, ...extras(b) } : e; }).map(e => ({ ...e, id: uuid(), datum: S.dag, aangemaakt: new Date().toISOString() }));
+  zet(T.log, ...l); toast(`${MAALTIJDEN[m]}: ${l.length === 1 ? l[0].naam : l.length + ' producten'} gekopieerd`, 'Ongedaan maken', () => { l.forEach(e => wis(T.log, { id: e.id })); render(); });
+}
 function vorige(m) { let b = null; for (const x of D.log) if (x.persoon === S.persoon && x.maaltijd === m && x.datum < S.dag && x.datum >= plusDagen(S.dag, -14) && (!b || x.datum > b)) b = x.datum; return b; }
 function perHonderd() { const n = S.recept.nutrition || {}; return (S.schatting ? { kcal: getal(n.kcal), eiwit: getal(n.protein), koolh: getal(n.carbs), vet: getal(n.fat), ...extras({}) } : rekenRecept(S.recept)) || { kcal: 0, eiwit: 0, koolh: 0, vet: 0 }; }
 function uitslag() {
@@ -931,7 +945,10 @@ const A = {
   kalender() { const k = $('#kal'); try { k.showPicker(); } catch { k.focus(); k.click(); } },
   voegtoe(x) { Object.assign(S, { maaltijd: +x, q: '', rq: '', tab: 'zoek', kies: null, off: null, bewerk: null }); naar('voegtoe'); },
   tab(x) { if (x === 'scan') return scanStart(); S.tab = x; render(); }, scanDicht: scanStop,
-  kopieer(x) { const v = vorige(+x); if (!v) return; const l = logVan(v, S.persoon, +x).map(e => { const b = bronItem(e.bron, e.bron_id); return b && EXTRA.every(k => e[k] == null) && +b.kcal === +e.kcal ? { ...e, ...extras(b) } : e; }).map(e => ({ ...e, id: uuid(), datum: S.dag, aangemaakt: new Date().toISOString() })); zet(T.log, ...l); render(); toast(MAALTIJDEN[+x] + ' gekopieerd', 'Ongedaan maken', () => { l.forEach(e => wis(T.log, { id: e.id })); render(); }); },
+  kopieer(x) { const v = vorige(+x); if (!v) return; const l = logVan(v, S.persoon, +x); if (l.length === 1 && !logVan(S.dag, S.persoon, +x).length) { kopieer(l); return render(); } S.kopie = { m: +x, van: v, aan: new Set() }; $('#toast').hidden = true; naar('kopie'); },
+  kopieKies(id) { const a = S.kopie.aan; a.delete(id) || a.add(id); render(); },
+  kopieAlles() { const l = kopieLijst().filter(r => !r.al), vol = l.every(r => r.aan); S.kopie.aan = new Set(vol ? [] : l.map(r => r.x.id)); render(); },
+  kopieKlaar() { const l = kopieLijst().filter(r => r.aan).map(r => r.x); if (!l.length) return; kopieer(l); terug(); },
   bewerk(x) { const e = D.log.find(l => l.id === x); if (!e) return; S.maaltijd = e.maaltijd; openItem({ ...e }, e); },
   maaltijd(x) { S.maaltijd = +x; document.querySelectorAll('[data-a=maaltijd]').forEach(b => { const aan = b.dataset.x === x; b.classList.toggle('aan', aan); b.setAttribute('aria-pressed', aan); }); },
   async kiesItem(x) {
