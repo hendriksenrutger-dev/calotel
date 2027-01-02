@@ -66,10 +66,11 @@ Eigen app om calorieën te tellen, voor twee personen in één huishouden. Commu
 - Versie 1.5: "Naam aanpassen" werkt met de echte Supabase, de namen blijven staan na verversen.
 - Versie 1.6: vooruit invullen werkt, en de NEVO-tabel komt op een tweede apparaat vanzelf binnen. Gecontroleerd op beide apparaten.
 - Versie 1.7: inspreken met echte spraak werkt op beide apparaten.
+- Versie 1.9: kiezen en bladeren bij kopiëren werkt op beide apparaten.
 - Versie 2.0 en 2.1: de SQL is uitgevoerd, het NEVO-bestand is opnieuw ingeladen en het maandrapport klopt met de echte gegevens.
 
 ## Nog te controleren
-- Versie 1.9: kiezen en bladeren bij kopiëren, met de echte Supabase.
+Niets op dit moment.
 
 ## Bewust niet gebouwd
 Voorraad bijhouden met Boodschappen (te ingewikkeld), koppeling met weegschaal (personen of keuken), verbruikte calorieën, sport, community, meldingen, allergenen.
