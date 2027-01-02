@@ -13,7 +13,7 @@ Eigen app om calorieën te tellen, voor twee personen in één huishouden. Commu
 - `index.html`: de hele app in één bestand, gewone JavaScript, geen bouwstap.
 - `sw.js`: netwerk eerst, met cache als reserve. Alleen caches met voorvoegsel `calotel-`. Hoeft niet mee te veranderen bij een nieuwe `index.html`.
 - Hosting: GitHub Pages vanaf `main`, adres `/calotel/`. Alle apps van de eigenaar delen dezelfde origin en dus localStorage.
-- `tests/test.py`: doorloopt de hele app met nagebootste gegevens. Draait in vier delen tegelijk. Draai dit na elke wijziging en breid het uit bij nieuwe functies.
+- `tests/test.py`: doorloopt de hele app met nagebootste gegevens. Draait in vijf delen tegelijk. Draai dit na elke wijziging en breid het uit bij nieuwe functies.
 - `supabase/functions/calotel-zoek`: de eigenaar plaatst deze zelf in Supabase, met "Verify JWT" uit.
 - Verhoog `VERSIE` in `index.html` bij elke wijziging.
 
@@ -39,10 +39,14 @@ Eigen app om calorieën te tellen, voor twee personen in één huishouden. Commu
 - De pijltjes naast de week bladeren alleen. De gekozen dag verandert pas als je op een dag tikt. Een andere dag dan vandaag krijgt een duidelijke melding.
 - Vooruit invullen kan tot 14 dagen (`DAGEN_VOORUIT`). Het telt vanzelf mee als die dag er is, zonder vinkje "gegeten". Toekomstige dagen staan niet in de statistieken.
 - Maximum per dag: zelf ingevuld, geldt vanaf de dag van wijzigen. Sport telt niet mee.
-- Extra waarden per 100 g (`EXTRA`): `vezel` en `suiker` in g, `natrium` en `chol` in mg. Leeg betekent onbekend, nooit 0, en dat staat in beeld. Zout is natrium x 2,5. Ontbreekt een waarde bij één ingrediënt, dan is die voor het hele gerecht onbekend.
+- Extra waarden per 100 g (`EXTRA`): `verzadigd`, `vezel` en `suiker` in g, `natrium` en `chol` in mg. Leeg betekent onbekend, nooit 0, en dat staat in beeld. Zout is natrium x 2,5. Ontbreekt een waarde bij één ingrediënt, dan is die voor het hele gerecht onbekend.
 - Percentages zijn het aandeel in de calorieën (4, 9 en 4 kcal per gram), samen precies 100.
 - Statistieken: week is 7 dagen, maand is 30 dagen. Vandaag en dagen zonder invoer tellen niet mee in het gemiddelde.
-- Zonder de SQL van 1.4 blijft de app werken en slaat hij de extra waarden over.
+- Zonder de SQL van 2.0 blijft de app werken en slaat hij verzadigd vet over.
+- Mist een oude logboekregel een extra waarde, dan vult `vulRegel` die alleen voor de weergave aan uit NEVO of het product, en alleen als calorieën en macro's nog gelijk zijn. Het logboek zelf verandert niet.
+- Maandrapport (`V.rapport`, `RAP`), per persoon en per kalendermaand, via Statistieken. Oordeel over zout (hoogstens 6 g), verzadigd vet (hoogstens 10%), vezels (minstens 30 g, keuze van de eigenaar) en vet (20 tot 40%). Koolhydraten, eiwit, suikers en cholesterol zijn bewust alleen ter informatie: daar is geen vaste of bruikbare grens voor (Gezondheidsraad, juli 2026).
+- Het rapport oordeelt pas vanaf 10 ingevulde dagen en als een waarde van 90% van de calorieën bekend is. Anders "Onzeker", nooit gokken. Vandaag telt niet mee.
+- Op het apparaat blijven alleen de laatste 60 dagen van het logboek bewaard, oudere dagen komen uit Supabase.
 - Inspreken (`Spraak`, microfoon naast elke maaltijd): de browser maakt er tekst van, de app zoekt zelf de producten, zonder AI. Wat duidelijk is, komt meteen in het logboek met "Ongedaan maken". Bij twijfel vraagt de app het (`spraakKies`), nooit gokken. Eigen en eerder gegeten producten gaan voor. Gewichten in `SPREEK_GRAM` zijn schattingen. Gerechten uit Cucina doen niet mee, want die weeg je per bord.
 - Kopiëren van een eerdere dag (`V.kopie`): je kiest zelf welke producten, eerst is niets aangevinkt. Met pijltjes blader je tot 14 dagen terug, lege dagen worden overgeslagen. De keuze blijft staan over dagen heen. Altijd via de lijst, ook bij één product.
 
@@ -64,6 +68,7 @@ Eigen app om calorieën te tellen, voor twee personen in één huishouden. Commu
 
 ## Nog te controleren
 - Versie 1.9: kiezen en bladeren bij kopiëren, met de echte Supabase.
+- Versie 2.0: `supabase/calotel-2.0.sql` uitvoeren, het NEVO-bestand opnieuw inladen (kolom `FASAT` voor verzadigd vet) en het maandrapport met echte gegevens bekijken.
 
 ## Bewust niet gebouwd
 Voorraad bijhouden met Boodschappen (te ingewikkeld), koppeling met weegschaal (personen of keuken), verbruikte calorieën, sport, community, meldingen, allergenen.
